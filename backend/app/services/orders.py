@@ -19,9 +19,11 @@ from app.commerce_schemas import (
 from app.config import get_settings
 from app.domain import lifecycle
 from app.domain.fingerprint import cart_fingerprint
+from app.domain.guardrails import ACKNOWLEDGEMENT_REQUIRED
 from app.errors import DomainError
 from app.models import Order, OrderConfirmation, OrderItem, Profile
 from app.services.cart import cart_view, load_cart, lock_cart
+from app.services.guardrail_log import record_event
 
 
 def _fingerprint(view: CartOut, profile: Profile) -> str:
@@ -41,8 +43,23 @@ def _checked_cart(session: Session, profile: Profile, user_id) -> CartOut:
         raise DomainError("CART_EMPTY", "Your cart is empty. Add dishes before ordering.")
     if view.issues:
         first = view.issues[0]
-        raise DomainError(first.code, first.message)
+        details = {"dish_id": first.dish_id} if first.dish_id else None
+        raise DomainError(first.code, first.message, 409, details)
     return view
+
+
+def _preview_message(view: CartOut) -> str:
+    text = (
+        "This is a preview only. Nothing has been ordered. Show it to the user and place "
+        "the order only after they clearly say yes, using this confirmation_id."
+    )
+    if view.warnings:
+        codes = ", ".join(w.code for w in view.warnings)
+        text += (
+            f" Warnings apply ({codes}). Tell the user about each one and place the order only "
+            f"after they explicitly accept them, passing those codes in acknowledged_warnings."
+        )
+    return text
 
 
 def preview_order(session: Session, profile: Profile, user_id) -> PreviewOut:
@@ -83,14 +100,20 @@ def preview_order(session: Session, profile: Profile, user_id) -> PreviewOut:
         eta_minutes=view.eta_minutes,
         travel_minutes=view.travel_minutes,
         delivery_address=view.delivery_address,
-        message=(
-            "This is a preview only. Nothing has been ordered. Show it to the user and place "
-            "the order only after they clearly say yes, using this confirmation_id."
-        ),
+        budget=view.budget,
+        warnings=view.warnings,
+        acknowledgement_required=[w.code for w in view.warnings],
+        message=_preview_message(view),
     )
 
 
-def place_order(session: Session, profile: Profile, user_id, confirmation_id: str) -> OrderOut:
+def place_order(
+    session: Session,
+    profile: Profile,
+    user_id,
+    confirmation_id: str,
+    acknowledged_warnings: list[str] | None = None,
+) -> OrderOut:
     lock_cart(session, user_id)
     now = clock.now()
     confirmation = session.get(OrderConfirmation, confirmation_id.strip())
@@ -115,6 +138,27 @@ def place_order(session: Session, profile: Profile, user_id, confirmation_id: st
         raise DomainError(
             "CART_CHANGED",
             "The cart or address changed after the preview. Call preview_order again.",
+        )
+    required = [w.code for w in view.warnings]
+    missing = [code for code in required if code not in set(acknowledged_warnings or [])]
+    if missing:
+        message = (
+            " ".join(w.message for w in view.warnings)
+            + " Ask the user to confirm explicitly, then call place_order again with the same "
+            + f"confirmation_id and acknowledged_warnings set to {required}."
+        )
+        record_event(
+            session,
+            user_id,
+            ACKNOWLEDGEMENT_REQUIRED,
+            message,
+            restaurant_id=view.restaurant.id if view.restaurant else None,
+        )
+        raise DomainError(
+            ACKNOWLEDGEMENT_REQUIRED,
+            message,
+            409,
+            {"required": required, "missing": missing},
         )
 
     claimed = session.execute(

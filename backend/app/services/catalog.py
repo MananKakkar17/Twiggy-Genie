@@ -15,6 +15,7 @@ from app.commerce_schemas import (
 )
 from app.domain.diet import exclusion_reasons, is_allowed
 from app.domain.eta import delivery_estimate, dish_eta_minutes
+from app.domain.sanitize import sanitize_description
 from app.errors import DomainError
 from app.models import Dish, Profile, Restaurant
 
@@ -90,6 +91,7 @@ def dish_out(dish: Dish, travel: int) -> DishOut:
 def restaurant_out(
     restaurant: Restaurant, profile: Profile, distance: float, travel: int, fastest_prep: int
 ) -> RestaurantOut:
+    description, found_now = sanitize_description(restaurant.description)
     return RestaurantOut(
         id=restaurant.id,
         name=restaurant.name,
@@ -99,7 +101,8 @@ def restaurant_out(
         price_band=restaurant.price_band,
         is_open=restaurant.is_open,
         open_hours=restaurant.open_hours,
-        description=restaurant.description,
+        description=description,
+        description_cleaned=restaurant.injection_flagged or found_now,
         distance_km=distance,
         travel_minutes=travel,
         eta_minutes=dish_eta_minutes(fastest_prep, travel),

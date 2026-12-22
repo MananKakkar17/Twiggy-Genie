@@ -2,21 +2,30 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, joinedload
 
 from app.commerce_schemas import CartLine, CartOut, CartRestaurant, DeliveryAddress, Issue
 from app.constants import DELIVERY_FEE, MAX_LINE_QUANTITY
 from app.domain.eta import delivery_estimate, order_eta_minutes
+from app.domain.guardrails import Conflict, dish_conflict, order_warnings
 from app.errors import DomainError
 from app.models import Cart, CartItem, Dish, Profile, Restaurant
+from app.services.guardrail_log import record_event
 
 
 def load_cart(session: Session, user_id) -> Cart | None:
-    return session.scalar(
-        select(Cart)
-        .where(Cart.user_id == user_id)
-        .options(selectinload(Cart.items).joinedload(CartItem.dish), joinedload(Cart.restaurant))
-        .execution_options(populate_existing=True)
+    return (
+        session.scalars(
+            select(Cart)
+            .where(Cart.user_id == user_id)
+            .options(
+                joinedload(Cart.items).joinedload(CartItem.dish),
+                joinedload(Cart.restaurant),
+            )
+            .execution_options(populate_existing=True)
+        )
+        .unique()
+        .first()
     )
 
 
@@ -42,8 +51,38 @@ def delivery_address(profile: Profile) -> DeliveryAddress:
     )
 
 
-def cart_issues(restaurant: Restaurant, profile: Profile) -> list[Issue]:
+def conflict_error(dish: Dish, conflict: Conflict) -> DomainError:
+    return DomainError(
+        conflict.code,
+        conflict.message,
+        409,
+        {
+            "dish_id": dish.id,
+            "dish_name": dish.name,
+            "restaurant_id": dish.restaurant_id,
+            "reasons": conflict.reasons,
+            "allergens": conflict.allergens,
+            "override_allowed": False,
+        },
+    )
+
+
+def enforce_profile_rules(session: Session, profile: Profile, user_id, dish: Dish) -> None:
+    conflict = dish_conflict(profile.diet, profile.allergens, dish)
+    if conflict is None:
+        return
+    record_event(
+        session, user_id, conflict.code, conflict.message, dish.id, dish.restaurant_id
+    )
+    raise conflict_error(dish, conflict)
+
+
+def cart_issues(restaurant: Restaurant, profile: Profile, dishes: list[Dish]) -> list[Issue]:
     issues: list[Issue] = []
+    for dish in dishes:
+        conflict = dish_conflict(profile.diet, profile.allergens, dish)
+        if conflict is not None:
+            issues.append(Issue(code=conflict.code, message=conflict.message, dish_id=dish.id))
     if not restaurant.is_open:
         issues.append(
             Issue(
@@ -78,7 +117,9 @@ def cart_view(cart: Cart | None, profile: Profile) -> CartOut:
             travel_minutes=None,
             distance_km=None,
             delivery_address=address,
+            budget=profile.default_budget,
             issues=[],
+            warnings=[],
             can_checkout=False,
         )
     restaurant = cart.restaurant
@@ -103,7 +144,11 @@ def cart_view(cart: Cart | None, profile: Profile) -> CartOut:
         for item in cart.items
     ]
     subtotal = sum(line.line_total for line in lines)
-    issues = cart_issues(restaurant, profile)
+    issues = cart_issues(restaurant, profile, [item.dish for item in cart.items])
+    warnings = [
+        Issue(code=w.code, message=w.message)
+        for w in order_warnings(subtotal + DELIVERY_FEE, profile.default_budget)
+    ]
     return CartOut(
         restaurant=CartRestaurant(
             id=restaurant.id, name=restaurant.name, city=restaurant.city, is_open=restaurant.is_open
@@ -117,7 +162,9 @@ def cart_view(cart: Cart | None, profile: Profile) -> CartOut:
         travel_minutes=travel,
         distance_km=distance,
         delivery_address=address,
+        budget=profile.default_budget,
         issues=issues,
+        warnings=warnings,
         can_checkout=not issues,
     )
 
@@ -140,6 +187,7 @@ def add_to_cart(
     dish = session.get(Dish, dish_id.strip().upper())
     if dish is None:
         raise DomainError("DISH_NOT_FOUND", f"No dish with id {dish_id}", 404)
+    enforce_profile_rules(session, profile, user_id, dish)
     restaurant = session.get(Restaurant, dish.restaurant_id)
     if not restaurant.is_open:
         raise DomainError(
@@ -179,6 +227,8 @@ def set_quantity(
     item = next((i for i in cart.items if i.dish_id == dish_id.strip().upper()), None)
     if item is None:
         raise DomainError("ITEM_NOT_IN_CART", f"Dish {dish_id} is not in your cart", 404)
+    if quantity > item.quantity:
+        enforce_profile_rules(session, profile, user_id, item.dish)
     if quantity == 0:
         cart.items.remove(item)
         session.delete(item)

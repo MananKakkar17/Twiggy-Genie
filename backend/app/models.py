@@ -175,6 +175,21 @@ class CartItem(Base):
     dish: Mapped[Dish] = relationship()
 
 
+class GuardrailEvent(Base):
+    __tablename__ = "guardrail_events"
+    __table_args__ = (Index("ix_guardrail_events_user_created", "user_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    code: Mapped[str] = mapped_column(String(40))
+    message: Mapped[str] = mapped_column(String(300))
+    dish_id: Mapped[str | None] = mapped_column(String(8))
+    restaurant_id: Mapped[str | None] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class OrderConfirmation(Base):
     __tablename__ = "order_confirmations"
 

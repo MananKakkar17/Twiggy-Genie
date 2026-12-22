@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.constants import MAX_LINE_QUANTITY
 
@@ -31,6 +31,7 @@ class RestaurantOut(BaseModel):
     is_open: bool
     open_hours: str
     description: str
+    description_cleaned: bool
     distance_km: float
     travel_minutes: int
     eta_minutes: int
@@ -67,6 +68,7 @@ class MenuOut(BaseModel):
 class Issue(BaseModel):
     code: str
     message: str
+    dish_id: str | None = None
 
 
 class DeliveryAddress(BaseModel):
@@ -107,7 +109,9 @@ class CartOut(BaseModel):
     travel_minutes: int | None
     distance_km: float | None
     delivery_address: DeliveryAddress
+    budget: int
     issues: list[Issue]
+    warnings: list[Issue]
     can_checkout: bool
 
 
@@ -133,11 +137,18 @@ class PreviewOut(BaseModel):
     eta_minutes: int
     travel_minutes: int
     delivery_address: DeliveryAddress
+    budget: int
+    warnings: list[Issue]
+    acknowledgement_required: list[str]
     message: str
+
+
+WarningCode = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, max_length=40)]
 
 
 class PlaceOrderIn(BaseModel):
     confirmation_id: str = Field(min_length=1, max_length=64)
+    acknowledged_warnings: list[WarningCode] = Field(default_factory=list, max_length=10)
 
 
 class CancelOrderIn(BaseModel):
@@ -179,6 +190,20 @@ class OrderOut(BaseModel):
 class OrderListOut(BaseModel):
     count: int
     orders: list[OrderOut]
+
+
+class GuardrailEventOut(BaseModel):
+    id: uuid.UUID
+    code: str
+    message: str
+    dish_id: str | None
+    restaurant_id: str | None
+    created_at: datetime
+
+
+class GuardrailEventsOut(BaseModel):
+    count: int
+    events: list[GuardrailEventOut]
 
 
 SortKey = Literal["relevance", "eta", "rating", "price"]

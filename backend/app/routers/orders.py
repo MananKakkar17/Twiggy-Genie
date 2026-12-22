@@ -22,7 +22,9 @@ def preview(auth: AuthDep, session: SessionDep) -> PreviewOut:
 
 @router.post("", response_model=OrderOut, status_code=201)
 def place(body: PlaceOrderIn, auth: AuthDep, session: SessionDep) -> OrderOut:
-    return order_service.place_order(session, auth.profile, auth.user.id, body.confirmation_id)
+    return order_service.place_order(
+        session, auth.profile, auth.user.id, body.confirmation_id, body.acknowledged_warnings
+    )
 
 
 @router.get("", response_model=OrderListOut)

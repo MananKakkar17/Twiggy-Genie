@@ -59,11 +59,28 @@ Chennai, Pune. Spellings such as `non-veg`, `Tree Nut` or `bangalore` are normal
 | `GET /api/restaurants/{id}/menu` | menu; dishes unsafe for your profile are listed separately with reasons |
 | `GET /api/cart`, `POST /api/cart/items`, `PATCH` and `DELETE /api/cart/items/{dish_id}`, `DELETE /api/cart` | cart (one restaurant at a time) |
 | `POST /api/orders/preview` | read-only preview; returns a `confirmation_id` valid for 10 minutes |
-| `POST /api/orders` | place the order with `{"confirmation_id": "..."}`; the id is single-use |
+| `POST /api/orders` | place the order with `{"confirmation_id": "...", "acknowledged_warnings": []}`; the id is single-use |
 | `GET /api/orders`, `GET /api/orders/{id}` | list and track orders |
 | `POST /api/orders/{id}/cancel` | cancel while PLACED, ACCEPTED or PREPARING |
+| `GET /api/guardrails/events` | your own log of blocked attempts: allergen and diet conflicts, missing acknowledgements |
 
 Errors from the commerce endpoints look like `{"error": {"code": "RESTAURANT_CLOSED", "message": "..."}}`.
+Some also carry a `details` object, for example the dish and allergens behind an `ALLERGEN_CONFLICT`.
+
+## Safety rules enforced by the server
+
+These rules run in the API itself, from your saved profile, so no client, agent or prompt can skip them.
+
+- **Allergens and diet**: a dish that contains one of your allergens, or does not fit your diet, is refused
+  when you add it (`ALLERGEN_CONFLICT` or `DIET_CONFLICT`) and there is no override. The cart is checked
+  again at preview and at placing, so changing your profile after adding a dish also blocks the order.
+- **Budget**: an order above your budget needs `OVER_BUDGET` in `acknowledged_warnings` to be placed.
+- **High value**: an order above ₹2,000 needs `HIGH_VALUE` in `acknowledged_warnings`. A refused placing
+  (`ACKNOWLEDGEMENT_REQUIRED`) keeps the `confirmation_id` valid, so the user can be asked and the same id
+  used again.
+- **Delivery address**: always taken from the profile. No cart or order input accepts an address.
+- **Restaurant text**: descriptions are third-party text. Sentences that try to give instructions are removed
+  when the data is loaded and again on every response; `description_cleaned` tells you when that happened.
 
 ## How the numbers work
 
