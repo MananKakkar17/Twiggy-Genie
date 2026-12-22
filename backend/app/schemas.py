@@ -170,6 +170,7 @@ class MetaOut(BaseModel):
     diets: list[str]
     allergens: list[str]
     cities: list[str]
+    cuisines: list[str]
     localities: dict[str, list[LocalityOut]]
 
 

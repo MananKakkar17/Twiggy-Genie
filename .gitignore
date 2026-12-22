@@ -40,3 +40,7 @@ desktop.ini
 *.log
 *.sqlite3
 *.db
+
+*.pdf
+*.docx
+*.doc

@@ -18,6 +18,25 @@ MAX_DISTANCE_FROM_CITY_CENTRE_KM = 60.0
 MAX_ALLERGENS = 30
 MAX_ALLERGEN_NAME_LENGTH = 50
 
+CUISINES = (
+    "South Indian",
+    "North Indian",
+    "Chinese",
+    "Biryani",
+    "Street Food",
+    "Healthy",
+    "Seafood",
+    "Desserts",
+)
+
+AVERAGE_SPEED_KMH = 30.0
+ROAD_DISTANCE_FACTOR = 1.3
+MIN_TRAVEL_MINUTES = 5
+DELIVERY_FEE = 0
+MAX_LINE_QUANTITY = 50
+ACCEPTED_AFTER_MINUTES = 1
+PREPARING_AFTER_MINUTES = 2
+
 LOCALITIES: dict[str, dict[str, tuple[float, float]]] = {
     "Bengaluru": {
         "Koramangala": (12.9352, 77.6245),

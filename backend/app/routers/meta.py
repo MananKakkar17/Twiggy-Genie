@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.constants import CITIES, DIETS, KNOWN_ALLERGENS
+from app.constants import CITIES, CUISINES, DIETS, KNOWN_ALLERGENS
 from app.schemas import MetaOut, locality_catalogue
 
 router = APIRouter(prefix="/api", tags=["meta"])
@@ -12,5 +12,6 @@ def meta() -> MetaOut:
         diets=list(DIETS),
         allergens=list(KNOWN_ALLERGENS),
         cities=list(CITIES),
+        cuisines=list(CUISINES),
         localities=locality_catalogue(),
     )

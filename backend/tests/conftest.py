@@ -1,4 +1,5 @@
 import os
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -65,6 +66,24 @@ def client():
 def db_session(database):
     with Session(database) as session:
         yield session
+
+
+class FakeClock:
+    def __init__(self, start: datetime) -> None:
+        self.current = start
+
+    def now(self) -> datetime:
+        return self.current
+
+    def advance(self, **kwargs: float) -> None:
+        self.current += timedelta(**kwargs)
+
+
+@pytest.fixture
+def fake_clock(monkeypatch):
+    clock = FakeClock(datetime.now(UTC))
+    monkeypatch.setattr("app.clock.now", clock.now)
+    return clock
 
 
 @pytest.fixture

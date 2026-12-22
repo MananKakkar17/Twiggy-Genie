@@ -12,12 +12,14 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-from app.constants import DIETS
+from app.constants import DIETS, MAX_LINE_QUANTITY
+from app.domain.lifecycle import ALL_STATUSES
 
 
 def _quoted(values: tuple[str, ...]) -> str:
@@ -132,3 +134,117 @@ class Dish(Base):
     rating: Mapped[float] = mapped_column(Float)
 
     restaurant: Mapped[Restaurant] = relationship(back_populates="dishes")
+
+
+class Cart(Base):
+    __tablename__ = "carts"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), unique=True
+    )
+    restaurant_id: Mapped[str | None] = mapped_column(ForeignKey("restaurants.id"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    restaurant: Mapped[Restaurant | None] = relationship()
+    items: Mapped[list["CartItem"]] = relationship(
+        back_populates="cart", cascade="all, delete-orphan", order_by="CartItem.added_at"
+    )
+
+
+class CartItem(Base):
+    __tablename__ = "cart_items"
+    __table_args__ = (
+        UniqueConstraint("cart_id", "dish_id", name="cart_items_one_line_per_dish"),
+        CheckConstraint(
+            f"quantity BETWEEN 1 AND {MAX_LINE_QUANTITY}", name="cart_items_quantity_valid"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cart_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("carts.id", ondelete="CASCADE"), index=True
+    )
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    quantity: Mapped[int] = mapped_column(Integer)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    cart: Mapped[Cart] = relationship(back_populates="items")
+    dish: Mapped[Dish] = relationship()
+
+
+class OrderConfirmation(Base):
+    __tablename__ = "order_confirmations"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    total: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN (" + ", ".join(f"'{s}'" for s in ALL_STATUSES) + ")",
+            name="orders_status_valid",
+        ),
+        CheckConstraint("total = subtotal + delivery_fee", name="orders_total_consistent"),
+        Index("ix_orders_user_placed", "user_id", "placed_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    confirmation_id: Mapped[str] = mapped_column(
+        ForeignKey("order_confirmations.id"), unique=True
+    )
+    status: Mapped[str] = mapped_column(String(20))
+    placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    sim_speed: Mapped[float] = mapped_column(Float)
+    prep_minutes: Mapped[int] = mapped_column(Integer)
+    travel_minutes: Mapped[int] = mapped_column(Integer)
+    subtotal: Mapped[int] = mapped_column(Integer)
+    delivery_fee: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Integer)
+    delivery_city: Mapped[str] = mapped_column(String(30))
+    delivery_locality: Mapped[str | None] = mapped_column(String(60))
+    delivery_address_line: Mapped[str | None] = mapped_column(String(200))
+    delivery_lat: Mapped[float] = mapped_column(Float)
+    delivery_lng: Mapped[float] = mapped_column(Float)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_reason: Mapped[str | None] = mapped_column(String(200))
+
+    restaurant: Mapped[Restaurant] = relationship()
+    items: Mapped[list["OrderItem"]] = relationship(
+        back_populates="order", cascade="all, delete-orphan", order_by="OrderItem.name"
+    )
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="order_items_quantity_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), index=True
+    )
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    unit_price: Mapped[int] = mapped_column(Integer)
+    quantity: Mapped[int] = mapped_column(Integer)
+    veg_type: Mapped[str] = mapped_column(String(8))
+    allergens: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+
+    order: Mapped[Order] = relationship(back_populates="items")

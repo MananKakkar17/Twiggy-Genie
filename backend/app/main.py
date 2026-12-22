@@ -1,11 +1,29 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import get_settings
-from app.db import check_db
-from app.routers import auth, eval_token, me, meta
+from app.db import check_db, get_engine
+from app.errors import DomainError, domain_error_handler
+from app.models import Base
+from app.routers import auth, cart, eval_token, me, meta, orders, restaurants
 
-app = FastAPI(title="Twiggy Genie", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    engine = get_engine()
+    if engine is not None:
+        try:
+            Base.metadata.create_all(engine)
+        except SQLAlchemyError:
+            pass
+    yield
+
+
+app = FastAPI(title="Twiggy Genie", version="0.2.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -14,10 +32,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_exception_handler(DomainError, domain_error_handler)
+
 app.include_router(auth.router)
 app.include_router(me.router)
 app.include_router(meta.router)
 app.include_router(eval_token.router)
+app.include_router(restaurants.router)
+app.include_router(cart.router)
+app.include_router(orders.router)
 
 
 @app.get("/health")

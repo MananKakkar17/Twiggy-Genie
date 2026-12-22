@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     token_ttl_days: int = 30
     eval_token_ttl_days: int = 7
     rate_limit_enabled: bool = True
+    simulator_speed: float = 6.0
+    confirmation_ttl_minutes: int = 10
 
     @property
     def cors_origin_list(self) -> list[str]:
