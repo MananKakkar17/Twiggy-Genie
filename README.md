@@ -6,7 +6,7 @@ Order food from any AI assistant over MCP. This repo has three pieces:
 2. **Twiggy MCP server**: the same commerce features as MCP tools (Streamable HTTP, bearer token per user).
 3. **Genie**: Twiggy's own web chat agent, which uses the same MCP tools.
 
-> Status: in progress. Done so far: auth and profile, dataset, commerce API (search, menus, cart, order preview and placement, order lifecycle).
+> Status: in progress. Done so far: auth and profile, dataset, commerce API, safety rules, and the MCP server.
 
 ## Layout
 
@@ -82,6 +82,33 @@ These rules run in the API itself, from your saved profile, so no client, agent 
 - **Restaurant text**: descriptions are third-party text. Sentences that try to give instructions are removed
   when the data is loaded and again on every response; `description_cleaned` tells you when that happened.
 
+## MCP server
+
+The same commerce features are served as MCP tools at `/mcp` (Streamable HTTP, stateless, JSON responses).
+Send the token from `POST /api/eval/token`, or a login token, as `Authorization: Bearer <token>`. Every call
+acts for the user that owns the token; a missing or invalid token gets `401`, and each token is limited to
+300 requests a minute (`429` after that).
+
+| Tool | Does |
+|---|---|
+| `search_restaurants` | search the user's city by words, cuisine, price, spice, veg, ETA, rating, open now |
+| `get_menu` | one restaurant's menu; dishes the user cannot eat are listed apart with the reason |
+| `add_to_cart`, `update_cart_item`, `clear_cart`, `view_cart` | cart (quantity 0 removes a dish) |
+| `preview_order` | read-only preview and a single-use `confirmation_id` |
+| `place_order` | needs a valid, unexpired `confirmation_id` for this user; `acknowledged_warnings` for budget and high value |
+| `track_order`, `cancel_order`, `list_orders` | follow or cancel orders (`track_order` with no id means the latest) |
+| `get_profile` | diet, allergens, budget and delivery address |
+
+Every tool has typed input and output schemas and read-only, destructive and idempotent hints. A failed
+call returns `isError: true` and a text body `{"error": {"code": "...", "message": "...", "details": {...}}}`
+with the same codes as the REST API. No tool accepts an address, city, diet, allergen list, budget or user id:
+those always come from the profile. Results are kept short so that a small model's context is not wasted.
+
+Quick check with the official inspector (replace the token):
+
+    npx @modelcontextprotocol/inspector --cli http://localhost:8000/mcp --transport http \
+      --header "Authorization: Bearer <token>" --method tools/list
+
 ## How the numbers work
 
 - **Delivery ETA** = preparation minutes + travel minutes. Travel is the straight-line distance from
@@ -101,6 +128,7 @@ These rules run in the API itself, from your saved profile, so no client, agent 
 | `CORS_ORIGINS` | `http://localhost:5173` | allowed web app addresses, comma separated |
 | `SIMULATOR_SPEED` | `6` | order lifecycle speed-up |
 | `CONFIRMATION_TTL_MINUTES` | `10` | how long a preview stays valid |
+| `MCP_RATE_LIMIT_PER_MINUTE` | `300` | requests per minute per token on `/mcp` |
 
 ## Run the tests
 

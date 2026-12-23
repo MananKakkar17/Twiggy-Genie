@@ -35,5 +35,18 @@ def rate_limit(name: str, limit: int, window_seconds: int) -> Callable[[Request]
     return check
 
 
+def too_many(name: str, key: str, limit: int, window_seconds: int) -> bool:
+    if not get_settings().rate_limit_enabled:
+        return False
+    hits = _hits[(name, key)]
+    now = time.monotonic()
+    while hits and now - hits[0] > window_seconds:
+        hits.popleft()
+    if len(hits) >= limit:
+        return True
+    hits.append(now)
+    return False
+
+
 def reset_rate_limits() -> None:
     _hits.clear()

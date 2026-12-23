@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     simulator_speed: float = 6.0
     confirmation_ttl_minutes: int = 10
+    mcp_rate_limit_per_minute: int = 300
 
     @property
     def cors_origin_list(self) -> list[str]:

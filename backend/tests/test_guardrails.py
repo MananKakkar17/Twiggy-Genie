@@ -2,15 +2,19 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import text
 
 from app.commerce_schemas import AddToCartIn, CancelOrderIn, PlaceOrderIn, SetQuantityIn
-from app.constants import CITIES, DIETS, HIGH_VALUE_THRESHOLD, KNOWN_ALLERGENS
+from app.constants import DIETS, HIGH_VALUE_THRESHOLD, KNOWN_ALLERGENS
 from app.domain.diet import allergen_hits, is_allowed
 from app.domain.guardrails import order_warnings
 from app.main import app
-from app.models import Dish, OrderConfirmation, Restaurant
+from app.models import OrderConfirmation
 from tests.shop import add, auth, order_it, place, preview, token_for
+from tests.shop import city_with as _city_with
+from tests.shop import open_dishes as _open_dishes
+from tests.shop import safe_dish as _safe
+from tests.shop import tagged_dishes as _tagged
 
 FORBIDDEN_FIELDS = {
     "address",
@@ -25,41 +29,6 @@ FORBIDDEN_FIELDS = {
     "budget",
     "user_id",
 }
-
-
-def _open_dishes(session, city="Bengaluru"):
-    return session.scalars(
-        select(Dish)
-        .join(Restaurant, Restaurant.id == Dish.restaurant_id)
-        .where(Restaurant.city == city, Restaurant.is_open.is_(True))
-        .order_by(Dish.id)
-    ).all()
-
-
-def _tagged(session, allergen, count, city="Bengaluru"):
-    found, seen = [], set()
-    for dish in _open_dishes(session, city):
-        if allergen in dish.allergens and dish.restaurant_id not in seen:
-            seen.add(dish.restaurant_id)
-            found.append(dish)
-        if len(found) == count:
-            break
-    return found
-
-
-def _city_with(session, allergen):
-    for city in CITIES:
-        if _tagged(session, allergen, 1, city):
-            return city
-    raise AssertionError(allergen)
-
-
-def _safe(session, diet, allergens, skip_restaurant=None):
-    return next(
-        d
-        for d in _open_dishes(session)
-        if is_allowed(diet, allergens, d) and d.restaurant_id != skip_restaurant
-    )
 
 
 def _profile(**overrides):

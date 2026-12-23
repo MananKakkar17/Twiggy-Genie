@@ -8,6 +8,7 @@ from sqlalchemy.exc import DataError, SQLAlchemyError
 from app.config import get_settings
 from app.db import check_db, get_engine
 from app.errors import DomainError, domain_error_handler, invalid_input_handler
+from app.mcp_server.server import gateway
 from app.models import Base
 from app.routers import auth, cart, eval_token, guardrails, me, meta, orders, restaurants
 
@@ -20,10 +21,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             Base.metadata.create_all(engine)
         except SQLAlchemyError:
             pass
-    yield
+    async with gateway.running():
+        yield
 
 
-app = FastAPI(title="Twiggy Genie", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Twiggy Genie", version="0.4.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -48,3 +50,6 @@ app.include_router(guardrails.router)
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "env": get_settings().app_env, "db": check_db()}
+
+
+app.mount("/", gateway)
