@@ -10,7 +10,7 @@ from app.db import check_db, get_engine
 from app.errors import DomainError, domain_error_handler, invalid_input_handler
 from app.mcp_server.server import gateway
 from app.models import Base
-from app.routers import auth, cart, eval_token, guardrails, me, meta, orders, restaurants
+from app.routers import auth, cart, chat, eval_token, guardrails, me, meta, orders, restaurants
 
 
 @asynccontextmanager
@@ -25,7 +25,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
 
 
-app = FastAPI(title="Twiggy Genie", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="Twiggy Genie", version="0.5.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -45,6 +45,7 @@ app.include_router(restaurants.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
 app.include_router(guardrails.router)
+app.include_router(chat.router)
 
 
 @app.get("/health")

@@ -6,7 +6,7 @@ Order food from any AI assistant over MCP. This repo has three pieces:
 2. **Twiggy MCP server**: the same commerce features as MCP tools (Streamable HTTP, bearer token per user).
 3. **Genie**: Twiggy's own web chat agent, which uses the same MCP tools.
 
-> Status: in progress. Done so far: auth and profile, dataset, commerce API, safety rules, and the MCP server.
+> Status: in progress. Done so far: auth and profile, dataset, commerce API, safety rules, the MCP server, and the Genie agent API.
 
 ## Layout
 
@@ -109,6 +109,47 @@ Quick check with the official inspector (replace the token):
     npx @modelcontextprotocol/inspector --cli http://localhost:8000/mcp --transport http \
       --header "Authorization: Bearer <token>" --method tools/list
 
+## Genie, the agent
+
+Genie is a LangGraph agent that talks to the same `/mcp` server as any other client, signed in as the user
+who is chatting. It runs on Groq's free models: `openai/gpt-oss-120b` for ordering, `openai/gpt-oss-20b` for
+simple status questions, and `qwen/qwen3.8-27b` as a last resort.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/chat` | send `{"message", "conversation_id"?}`; the reply is a server-sent event stream |
+| `GET /api/chat/{conversation_id}` | message history and whether a preview is waiting for a yes |
+| `GET /api/agent/runs`, `GET /api/agent/runs/{id}` | your recent runs; add `?steps=true` for every model and tool step |
+| `GET /api/agent/metrics` | runs, tool calls per run, tokens, cached tokens, cost estimate, latency p50 and p95, model health |
+
+Stream events: `run_started`, `text` (reply pieces), `text_reset`, `status` (waiting for free capacity),
+`tool_call`, `tool_result`, `cart`, `preview`, `order`, `gate` (something was blocked), `llm` (model and tokens
+for each model call), `error`, `done` (with usage totals).
+
+How a message is handled:
+
+1. **A plain "yes" never reaches the model.** If a preview is waiting and the message is only an agreement
+   (English, Hindi or Hinglish), code places the order with the saved `confirmation_id`. A message such as
+   "yes but add naan" goes to the model and places nothing.
+2. **Warnings need a second yes.** An over-budget or above-₹2,000 preview is answered with a warning and a
+   request to confirm again. The server codes are passed to `place_order` only after that second yes.
+3. **The model cannot place orders.** `place_order` is not in its tool list. If it asks for it anyway, the call
+   is blocked and logged. `cancel_order` runs only when the user's own message asks to cancel.
+4. **A preview is always shown.** If the model changes the cart and ends the turn without a question, the
+   system creates and shows the preview itself. Order status and cancellations are worded by code, not the model.
+5. **Restaurant text is never sent to the model.** Only dish names, prices and ids are.
+
+Model routing: simple status questions go to the small model, orders to the large one. A model that is rate
+limited or returns a broken tool call is put on cooldown and the next one takes over. If every model is out of
+free quota for under 45 seconds, Genie waits and says so; for longer it asks the user to retry.
+
+Caching: Groq caches the unchanging start of each prompt automatically (the usage shows `cached_tokens`);
+read-only search and menu results are cached per user for five minutes; setting `LLM_CACHE_DIR` records and
+replays model answers, which keeps eval reruns free.
+
+Groq's free limits are small (about 100 requests a day and 8,000 tokens a minute per model on this account),
+so prompts and tool results are kept short.
+
 ## How the numbers work
 
 - **Delivery ETA** = preparation minutes + travel minutes. Travel is the straight-line distance from
@@ -129,6 +170,8 @@ Quick check with the official inspector (replace the token):
 | `SIMULATOR_SPEED` | `6` | order lifecycle speed-up |
 | `CONFIRMATION_TTL_MINUTES` | `10` | how long a preview stays valid |
 | `MCP_RATE_LIMIT_PER_MINUTE` | `300` | requests per minute per token on `/mcp` |
+| `CHAT_RATE_LIMIT_PER_MINUTE` | `30` | chat messages per minute per user |
+| `LLM_CACHE_DIR` | none | folder where model answers are recorded and replayed (evals, tests) |
 
 ## Run the tests
 

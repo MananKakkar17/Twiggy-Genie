@@ -331,3 +331,41 @@ def test_a_big_group_order_is_priced_as_quantity_times_price(client, db_session)
     cart = add(client, token, dish_id, 10).json()
     assert cart["total"] == 10 * cart["items"][0]["unit_price"] >= 2000
     assert cart["can_checkout"] is True
+
+
+def _placed(client, token):
+    from tests.shop import add, place, preview
+
+    add(client, token, "D0001")
+    return place(client, token, preview(client, token).json()["confirmation_id"]).json()
+
+
+def test_an_order_can_be_found_by_the_short_id_shown_in_chat(client):
+    from tests.shop import auth, token_for
+
+    token = token_for(client)
+    order = _placed(client, token)
+    short = order["id"][:8]
+    for candidate in (
+        short,
+        f"#{short}",
+        short.upper(),
+        order["id"][:13],
+        order["id"].replace("-", ""),
+    ):
+        response = client.get(f"/api/orders/{candidate.replace('#', '%23')}", headers=auth(token))
+        assert response.status_code == 200, candidate
+        assert response.json()["id"] == order["id"]
+
+
+def test_short_ids_are_user_scoped_and_must_be_long_enough(client):
+    from tests.shop import auth, token_for
+
+    token, other = token_for(client), token_for(client)
+    order = _placed(client, token)
+    short = order["id"][:8]
+    assert client.get(f"/api/orders/{short}", headers=auth(other)).status_code == 404
+    for bad in (order["id"][:5], "abcdef", "zzzzzzzz", "%25%25%25%25%25%25", "g" * 8):
+        assert client.get(f"/api/orders/{bad}", headers=auth(token)).status_code == 404, bad
+    cancelled = client.post(f"/api/orders/{short}/cancel", json={}, headers=auth(token))
+    assert cancelled.status_code == 200 and cancelled.json()["status"] == "CANCELLED"

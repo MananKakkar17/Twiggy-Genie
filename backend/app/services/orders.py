@@ -1,8 +1,9 @@
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import String, cast, func, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app import clock
@@ -283,18 +284,40 @@ def order_view(order: Order, now: datetime) -> OrderOut:
     )
 
 
+_HEX_PREFIX = re.compile(r"^[0-9a-f]{6,32}$")
+
+
+def _not_found(order_id: str) -> DomainError:
+    return DomainError("ORDER_NOT_FOUND", f"No order with id {order_id}", 404)
+
+
 def _find_order(session: Session, user_id, order_id: str) -> Order:
+    options = (joinedload(Order.restaurant), selectinload(Order.items))
+    cleaned = order_id.strip()
     try:
-        parsed = uuid.UUID(order_id.strip())
+        parsed = uuid.UUID(cleaned)
     except ValueError:
-        raise DomainError("ORDER_NOT_FOUND", f"No order with id {order_id}", 404) from None
-    order = session.scalar(
-        select(Order)
-        .where(Order.id == parsed, Order.user_id == user_id)
-        .options(joinedload(Order.restaurant), selectinload(Order.items))
-    )
+        parsed = None
+    if parsed is not None:
+        order = session.scalar(
+            select(Order).where(Order.id == parsed, Order.user_id == user_id).options(*options)
+        )
+    else:
+        prefix = cleaned.lstrip("#").replace("-", "").lower()
+        if not _HEX_PREFIX.match(prefix):
+            raise _not_found(order_id)
+        matches = session.scalars(
+            select(Order)
+            .where(
+                Order.user_id == user_id,
+                func.replace(cast(Order.id, String), "-", "").like(prefix + "%"),
+            )
+            .options(*options)
+            .limit(2)
+        ).all()
+        order = matches[0] if len(matches) == 1 else None
     if order is None:
-        raise DomainError("ORDER_NOT_FOUND", f"No order with id {order_id}", 404)
+        raise _not_found(order_id)
     return order
 
 
