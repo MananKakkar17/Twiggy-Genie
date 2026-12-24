@@ -62,8 +62,8 @@ def order_warnings(total: int, budget: int) -> list[OrderWarning]:
         warnings.append(
             OrderWarning(
                 HIGH_VALUE,
-                f"This order is {_rupees(total)}, above {_rupees(HIGH_VALUE_THRESHOLD)}. "
-                f"The user must confirm a second time before it is placed.",
+                f"This order is {_rupees(total)}, above {_rupees(HIGH_VALUE_THRESHOLD)}, "
+                f"so it needs a second confirmation before it is placed.",
             )
         )
     return warnings

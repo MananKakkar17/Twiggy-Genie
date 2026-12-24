@@ -6,6 +6,7 @@ from typing import Any, TypedDict
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 
+from app.agent.cards import dish_cards
 from app.agent.gate import is_affirmative, is_decline, wants_cancel
 from app.agent.llm import LLM, LLMUnavailable
 from app.agent.present import (
@@ -120,6 +121,14 @@ async def ask_ack(state: AgentState, config: RunnableConfig) -> dict:
     pending = {**state["pending"], "stage": "ack_asked"}
     text = acknowledgement_text(pending["warning_messages"])
     deps.recorder.gate("acknowledgement_asked", ",".join(pending["warnings"]), blocked=False)
+    await deps.emit(
+        {
+            "type": "ack",
+            "codes": pending["warnings"],
+            "messages": pending["warning_messages"],
+            "text": text,
+        }
+    )
     await _say(deps, text)
     return {
         "messages": [*state["messages"], {"role": "assistant", "content": text}],
@@ -140,8 +149,8 @@ async def place(state: AgentState, config: RunnableConfig) -> dict:
     deps.recorder.tool("place_order", json.dumps(arguments), result)
     await deps.emit(_tool_event(call_id, "place_order", result))
     if result.ok:
-        await deps.emit({"type": "order", "order": result.data})
         text = order_text(result.data)
+        await deps.emit({"type": "order", "order": result.data, "text": text})
         cart = await deps.toolbox.call("view_cart", {})
         if cart.ok:
             await deps.emit({"type": "cart", "cart": cart.data})
@@ -301,6 +310,9 @@ async def tools(state: AgentState, config: RunnableConfig) -> dict:
         await deps.emit(_tool_event(call["id"], name, result))
         if not result.ok:
             continue
+        cards = dish_cards(name, result.data)
+        if cards is not None:
+            await deps.emit({"type": "dishes", **cards})
         if name in CART_WRITES:
             pending = None
             preview = None
@@ -311,10 +323,12 @@ async def tools(state: AgentState, config: RunnableConfig) -> dict:
             data = result.data
             pending = _pending_from(data)
             preview = data
-            await deps.emit({"type": "preview", "preview": data})
+            await deps.emit({"type": "preview", "preview": data, "text": preview_text(data)})
         elif name in {"track_order", "cancel_order"}:
             order_views.append(result.data)
-            await deps.emit({"type": "order", "order": result.data})
+            await deps.emit(
+                {"type": "order", "order": result.data, "text": order_status_text(result.data)}
+            )
     final_text = None
     only_orders = all(c["function"]["name"] in {"track_order", "cancel_order"} for c in batch)
     if preview is None and only_orders and len(order_views) == len(batch):
@@ -352,7 +366,9 @@ async def auto_preview(state: AgentState, config: RunnableConfig) -> dict:
     if not result.ok:
         deps.recorder.gate("auto_preview_failed", result.code or "", blocked=False)
         return {}
-    await deps.emit({"type": "preview", "preview": result.data})
+    await deps.emit(
+        {"type": "preview", "preview": result.data, "text": preview_text(result.data)}
+    )
     text = preview_text(result.data)
     await _say(deps, "\n\n" + text)
     messages = list(state["messages"])

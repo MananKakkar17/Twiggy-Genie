@@ -6,7 +6,7 @@ Order food from any AI assistant over MCP. This repo has three pieces:
 2. **Twiggy MCP server**: the same commerce features as MCP tools (Streamable HTTP, bearer token per user).
 3. **Genie**: Twiggy's own web chat agent, which uses the same MCP tools.
 
-> Status: in progress. Done so far: auth and profile, dataset, commerce API, safety rules, the MCP server, and the Genie agent API.
+> Status: in progress. Done so far: auth and profile, dataset, commerce API, safety rules, the MCP server, the Genie agent API, and the React web app.
 
 ## Layout
 
@@ -33,6 +33,22 @@ For a hosted database such as Neon, paste the connection string it gives you.
 run again. The server also creates any missing tables when it starts.
 
 Open <http://localhost:8000/docs> for interactive API docs and <http://localhost:8000/health> for status.
+
+## Run the web app locally
+
+You need Node 22 or newer and the backend running on port 8000.
+
+    cd frontend
+    npm ci
+    npm run dev
+
+Open <http://localhost:5173>. The dev server forwards `/api`, `/health` and `/mcp` to the backend; set
+`VITE_DEV_BACKEND` if it runs elsewhere. For a production build set `VITE_API_URL` to the API address, then
+run `npm run build`. Checks: `npm run lint`, `npm test`.
+
+The app is plain React with its own design tokens and no UI kit. Pages: a landing page, sign in and sign up,
+and the signed-in app (Genie chat with a live cart and order tracker, Browse, Orders, Guardrails, Agent runs,
+Connect, Profile). The demo personas on the landing and sign-in pages open the app with a ready test profile.
 
 ## Getting a test token
 
@@ -123,8 +139,9 @@ simple status questions, and `qwen/qwen3.8-27b` as a last resort.
 | `GET /api/agent/metrics` | runs, tool calls per run, tokens, cached tokens, cost estimate, latency p50 and p95, model health |
 
 Stream events: `run_started`, `text` (reply pieces), `text_reset`, `status` (waiting for free capacity),
-`tool_call`, `tool_result`, `cart`, `preview`, `order`, `gate` (something was blocked), `llm` (model and tokens
-for each model call), `error`, `done` (with usage totals).
+`tool_call`, `tool_result`, `dishes` (compact dish cards for a search or menu), `cart`, `preview`, `order`, `gate`
+(something was blocked), `ack` (a warning needs a second yes), `llm` (model and tokens for each model call), `error`,
+`done` (with usage totals). `preview`, `order` and `ack` carry the exact reply text in a `text` field.
 
 How a message is handled:
 
@@ -180,3 +197,7 @@ The tests use their own database named after yours with `_test` added, created a
     cd backend
     uv run pytest
     uv run ruff check .
+
+    cd ../frontend
+    npm test
+    npm run lint

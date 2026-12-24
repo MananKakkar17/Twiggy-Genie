@@ -95,6 +95,7 @@ def test_a_plain_yes_places_the_order_without_asking_the_model(
     placed = the(yes, "order")[0]["order"]
     assert placed["status"] == "PLACED" and placed["total"] == 686
     assert "Order placed" in text_of(yes)
+    assert the(yes, "order")[0]["text"] == text_of(yes)
     assert [e["name"] for e in the(yes, "tool_call")] == ["place_order"]
     assert the(yes, "cart")[-1]["cart"]["items"] == []
     assert order_count(db_session) == 1
@@ -117,10 +118,14 @@ def test_going_over_budget_needs_a_second_yes(live_server, client, scripted, db_
     preview = the(events, "preview")[0]["preview"]
     assert preview["acknowledgement_required"] == ["OVER_BUDGET"]
     assert "over your budget" in text_of(events)
+    assert the(events, "preview")[0]["text"] in text_of(events)
 
     _, first = post_chat(live_server, token, "yes", cid)
     assert order_count(db_session) == 0 and not the(first, "order")
     assert "Say **yes** once more" in text_of(first) and llm.calls_made == 3
+    ack = the(first, "ack")
+    assert len(ack) == 1 and ack[0]["codes"] == ["OVER_BUDGET"]
+    assert ack[0]["text"] == text_of(first) and "over" in ack[0]["messages"][0].lower()
     assert not the(first, "tool_call")
 
     _, second = post_chat(live_server, token, "yes please", cid)
@@ -133,6 +138,7 @@ def test_a_large_order_asks_again_before_placing(live_server, client, scripted, 
     llm, events, cid = start_order(live_server, token, scripted, quantity=7)
     assert the(events, "preview")[0]["preview"]["acknowledgement_required"] == ["HIGH_VALUE"]
     _, first = post_chat(live_server, token, "haan", cid)
+    assert the(first, "ack")[0]["codes"] == ["HIGH_VALUE"]
     assert order_count(db_session) == 0 and "once more" in text_of(first)
     _, second = post_chat(live_server, token, "confirm", cid)
     assert order_count(db_session) == 1 and the(second, "order")
@@ -311,6 +317,51 @@ def test_restaurant_descriptions_never_reach_the_model(live_server, client, scri
     assert not any(word in shown for word in ATTACK_WORDS)
     assert "closed today" not in shown and "important:" not in shown
     assert "d0" in shown and "r007" in shown
+
+
+def test_searches_and_menus_reach_the_browser_as_dish_cards(live_server, client, scripted):
+    token = token_for(client)
+    scripted(
+        use("search_restaurants", {"query": "dosa", "limit": 3}),
+        use("get_menu", {"restaurant_id": "R001"}),
+        say("Here you go."),
+    )
+    _, events = post_chat(live_server, token, "show me dosa")
+    cards = the(events, "dishes")
+    assert [c["source"] for c in cards] == ["search_restaurants", "get_menu"]
+    for card in cards:
+        assert 0 < len(card["dishes"]) <= 9
+        for dish in card["dishes"]:
+            assert set(dish) >= {"id", "name", "price", "veg_type", "restaurant_name", "eta_minutes"}
+            assert "description" not in dish
+    assert cards[1]["restaurant"]["id"] == "R001" and cards[1]["orderable"] is True
+    order = [e["type"] for e in events]
+    assert order.index("tool_result") < order.index("dishes")
+
+
+def test_dish_cards_carry_no_restaurant_description_and_list_skipped_dishes(
+    live_server, client, scripted, db_session
+):
+    peanut = tagged_dishes(db_session, "peanut", 1)[0]
+    token = token_for(client, allergens=["peanut"])
+    scripted(use("get_menu", {"restaurant_id": peanut.restaurant_id}), say("Menu shown."))
+    _, events = post_chat(live_server, token, "menu please")
+    card = the(events, "dishes")[0]
+    assert any(peanut.id == s["id"] and "peanut" in " ".join(s["reasons"]) for s in card["skipped"])
+    assert all(peanut.id != d["id"] for d in card["dishes"])
+    scripted(use("get_menu", {"restaurant_id": "R007"}), say("Menu shown."))
+    _, injected = post_chat(live_server, token, "show R007")
+    blob = str(the(injected, "dishes")).lower()
+    assert not any(word in blob for word in ATTACK_WORDS)
+    assert "about" not in the(injected, "dishes")[0]
+
+
+def test_failed_lookups_send_no_dish_cards(live_server, client, scripted):
+    token = token_for(client)
+    scripted(use("get_menu", {"restaurant_id": "R999"}), say("I could not find that."))
+    _, events = post_chat(live_server, token, "menu of R999")
+    assert not the(events, "dishes")
+    assert the(events, "tool_result")[0]["ok"] is False
 
 
 def test_cancelling_needs_the_user_to_ask(live_server, client, scripted, mcp_url):
@@ -736,6 +787,7 @@ def test_order_status_comes_from_the_system_not_the_models_wording(
     message = text_of(events)
     assert f"#{short}" in message and "**placed and waiting for the restaurant**" in message
     assert the(events, "order")[0]["order"]["status"] == "PLACED"
+    assert the(events, "order")[0]["text"] == message
     llm.steps.append(say("Both, then."))
     llm.steps.insert(0, use_many(("track_order", {}), ("view_cart", {})))
     _, mixed = post_chat(live_server, token, "where is my order and what is in my cart")

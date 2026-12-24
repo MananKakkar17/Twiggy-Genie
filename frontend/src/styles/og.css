@@ -1,0 +1,137 @@
+.og {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  align-items: center;
+  width: 1200px;
+  height: 630px;
+  padding: 56px 0 56px 64px;
+  overflow: clip;
+  background: linear-gradient(180deg, #fff0e3 0%, #fbf4ec 60%, #f8f6f2 100%);
+}
+
+.og-copy {
+  display: grid;
+  gap: 28px;
+  position: relative;
+  z-index: 2;
+}
+
+.og-copy h1 {
+  font-size: 84px;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+
+.og-copy h1 b {
+  font-weight: 800;
+}
+
+.og-copy h1 .serif {
+  font-weight: 400;
+}
+
+.og-copy p {
+  max-width: 18em;
+  color: var(--mu);
+  font-size: 26px;
+  line-height: 1.35;
+}
+
+.og-copy .logo-text {
+  font-size: 34px;
+}
+
+.og-art {
+  position: relative;
+  height: 100%;
+}
+
+.og-disc {
+  position: absolute;
+  right: -160px;
+  top: 50%;
+  width: 760px;
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 38%, #26324f 0%, #1f2937 38%, #111827 72%);
+}
+
+.og .og-photo {
+  position: absolute;
+  left: 70px;
+  top: 48%;
+  width: 380px;
+  height: 380px;
+  translate: 0 -50%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 8px solid #fff;
+  box-shadow: 0 40px 60px -30px rgba(0, 0, 0, 0.55);
+}
+
+.og .og-peek {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 6px solid rgba(255, 255, 255, 0.16);
+}
+
+.og .og-peek-a {
+  right: 40px;
+  top: 40px;
+}
+
+.og .og-peek-b {
+  right: 70px;
+  bottom: 30px;
+}
+
+.og-card {
+  position: absolute;
+  left: 90px;
+  bottom: 56px;
+  display: grid;
+  gap: 8px;
+  width: 270px;
+  padding: 18px 22px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #e4570c, #c2410c);
+  color: #fff;
+  box-shadow: 0 26px 40px -20px rgba(154, 52, 18, 0.7);
+}
+
+.og-card p {
+  margin: 0;
+}
+
+.og-card-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.og-card-name .veg-mark {
+  background: #fff;
+  flex: none;
+}
+
+.og-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 22px;
+}
+
+.og-card-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 700;
+}

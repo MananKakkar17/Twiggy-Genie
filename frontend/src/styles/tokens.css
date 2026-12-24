@@ -1,0 +1,92 @@
+:root {
+  --font-sans: "Figtree Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", monospace;
+
+  --bg: #f1ece3;
+  --frame: #f8f6f2;
+  --rail: #ffffff;
+  --s1: #ffffff;
+  --s2: #f1ede6;
+  --s3: #e5dfd5;
+  --line: #e8e3db;
+  --line-strong: #d3ccc0;
+
+  --tx: #1a1816;
+  --mu: #5a554e;
+
+  --navy: #111827;
+  --navy-2: #1f2937;
+
+  --ac: #ea580c;
+  --ac-hi: #c2410c;
+  --ac-lo: #9a3412;
+  --on-ac: #ffffff;
+  --ac-wash: color-mix(in srgb, var(--ac) 10%, transparent);
+  --ac-edge: color-mix(in srgb, var(--ac) 45%, transparent);
+  --peach: #ffe9d9;
+
+  --veg: #15803d;
+  --veg-wash: #ecfdf5;
+  --veg-tx: #047857;
+  --nonveg: #c2261b;
+  --warn: #b45309;
+  --warn-wash: #fffbeb;
+  --warn-edge: color-mix(in srgb, var(--warn) 45%, transparent);
+  --danger: #be123c;
+  --danger-wash: #fff1f2;
+  --danger-edge: color-mix(in srgb, var(--danger) 40%, transparent);
+
+  --hero: linear-gradient(100deg, #F97316 0%, #F67015 14%, #ED6814 30%, #E25E12 45%, #D75410 58%, #CD4B0E 72%, #C6440D 84%, #C2410C 100%);
+  --hero-tx: #ffffff;
+  --hero-btn-bg: #ffffff;
+  --hero-btn-tx: #c2410c;
+
+  --glow: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--ac) 18%, transparent) 0%,
+    color-mix(in srgb, var(--ac) 13%, transparent) 14%,
+    color-mix(in srgb, var(--ac) 8%, transparent) 30%,
+    color-mix(in srgb, var(--ac) 4%, transparent) 48%,
+    color-mix(in srgb, var(--ac) 1%, transparent) 68%,
+    transparent 100%
+  );
+
+  --r-xl: 32px;
+  --r-lg: 24px;
+  --r-md: 18px;
+  --r-sm: 12px;
+  --r-pill: 999px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 72px;
+  --sp-9: 112px;
+
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.1875rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: clamp(1.9rem, 1.4rem + 2vw, 2.75rem);
+  --fs-3xl: clamp(2.6rem, 1.6rem + 4.4vw, 5rem);
+  --fs-4xl: clamp(3rem, 1.4rem + 7vw, 7.25rem);
+
+  --shadow-ac: 0 10px 22px -10px color-mix(in srgb, var(--ac) 55%, transparent);
+  --shadow-card: 0 18px 40px -24px color-mix(in srgb, var(--ac) 30%, transparent), 0 2px 6px -2px rgba(28, 25, 23, 0.06);
+  --shadow-frame: 0 40px 80px -40px color-mix(in srgb, var(--ac) 28%, transparent);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.45, 0, 0.2, 1);
+  --t-fast: 0.16s;
+  --t-med: 0.32s;
+
+  --rail-w: 76px;
+  --frame-max: 1400px;
+  --page-pad: clamp(14px, 3vw, 28px);
+}

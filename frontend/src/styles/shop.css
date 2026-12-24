@@ -1,0 +1,762 @@
+.dish-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+}
+
+.dish-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  transition:
+    transform var(--t-med) var(--ease-out),
+    border-color var(--t-med),
+    box-shadow var(--t-med);
+}
+
+.dish-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--ac-edge);
+  box-shadow: var(--shadow-card);
+}
+
+.dish-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 150px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--s2);
+}
+
+.dish-pic svg {
+  width: 96px;
+  height: 96px;
+}
+
+.dish-pic .dish-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.7s var(--ease-out);
+}
+
+.dish-card:hover .dish-pic .dish-img {
+  transform: scale(1.06);
+}
+
+.spice-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px 3px 8px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.spice-tag svg {
+  width: 13px;
+  height: 13px;
+  color: var(--nonveg);
+  transition: none;
+}
+
+.dish-card:hover .spice-tag svg {
+  transform: none;
+}
+
+.dish-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-md);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.dish-name .veg-mark {
+  margin-top: 3px;
+}
+
+.dish-sub {
+  color: var(--mu);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  min-height: 1.3em;
+}
+
+.dish-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.dish-foot .add-round {
+  margin-left: auto;
+}
+
+.dish-closed {
+  color: var(--danger);
+  font-weight: 700;
+  font-size: var(--fs-xs);
+}
+
+.dish-card.is-closed .dish-pic {
+  filter: grayscale(0.7);
+  opacity: 0.8;
+}
+
+.dish-card.is-compact {
+  padding: 10px;
+  gap: 6px;
+}
+
+.dish-card.is-compact .dish-pic {
+  height: 104px;
+}
+
+.dish-card.is-compact .dish-pic > svg {
+  width: 74px;
+  height: 74px;
+}
+
+.dish-card.is-compact .dish-name {
+  font-size: var(--fs-sm);
+}
+
+.add-round {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ac);
+  color: var(--on-ac);
+  box-shadow: var(--shadow-ac);
+  transition:
+    transform var(--t-fast) var(--ease-out),
+    background var(--t-fast);
+}
+
+.add-round:hover:not(:disabled) {
+  transform: scale(1.08);
+  background: var(--ac-hi);
+}
+
+.add-round:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.add-round:disabled {
+  background: var(--s3);
+  color: var(--mu);
+  box-shadow: none;
+}
+
+.add-round.is-done {
+  background: var(--veg);
+  color: #fff;
+}
+
+.add-wide {
+  min-height: 44px;
+}
+
+.cart-empty {
+  padding: 18px 8px;
+}
+
+.cart-from {
+  margin-bottom: 8px;
+}
+
+.cart-lines {
+  display: grid;
+  gap: 8px;
+}
+
+.cart-line {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "thumb name total"
+    "thumb step total";
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: var(--s2);
+}
+
+.cart-thumb {
+  grid-area: thumb;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--s3);
+}
+
+.cart-thumb .dish-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cart-thumb svg {
+  width: 34px;
+  height: 34px;
+}
+
+.cart-line > .grow {
+  grid-area: name;
+  display: grid;
+  min-width: 0;
+}
+
+.cart-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cart-line .stepper {
+  grid-area: step;
+}
+
+.cart-line-total {
+  grid-area: total;
+  align-self: start;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--s1);
+}
+
+.stepper button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--tx);
+}
+
+.stepper button:hover:not(:disabled) {
+  background: var(--s3);
+}
+
+.stepper output {
+  min-width: 22px;
+  text-align: center;
+  font-weight: 800;
+}
+
+.budget {
+  height: 8px;
+  margin-top: 16px;
+  border-radius: var(--r-pill);
+  background: var(--s3);
+  overflow: hidden;
+}
+
+.budget span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ac-lo), var(--ac) 50%, var(--ac-hi));
+  transform-origin: left;
+  transition: transform 0.6s var(--ease-out);
+}
+
+.budget span.is-over {
+  background: linear-gradient(90deg, #d97706, var(--warn));
+}
+
+.budget-note {
+  margin-top: 8px;
+  color: var(--mu);
+  font-weight: 500;
+}
+
+.budget-note.is-over {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.cart .notice {
+  margin-top: 10px;
+}
+
+.cart-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 14px;
+  font-weight: 700;
+}
+
+.cart-total b {
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cart-eta {
+  margin: 6px 0 14px;
+}
+
+.rolling {
+  animation: total-pop 0.5s var(--ease-out);
+}
+
+@keyframes total-pop {
+  from {
+    transform: translateY(8px);
+    opacity: 0.4;
+  }
+}
+
+.tracker-note {
+  margin-bottom: 4px;
+}
+
+.stages {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  margin: 18px 0 8px;
+  padding-left: 4px;
+}
+
+.stages::before,
+.stages::after {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--s3);
+}
+
+.stages::after {
+  background: linear-gradient(var(--ac-lo), var(--ac), var(--ac-hi));
+  transform-origin: top;
+  transform: scaleY(var(--fill, 0));
+  transition: transform 0.9s var(--ease-out);
+}
+
+.stages.is-idle::after {
+  display: none;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  color: var(--mu);
+  font-weight: 600;
+}
+
+.stage-dot {
+  position: relative;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--s3);
+  border: 3px solid var(--s1);
+  box-shadow: 0 0 0 1.5px var(--line-strong);
+}
+
+.stage.is-done .stage-dot,
+.stage.is-now .stage-dot {
+  background: var(--ac);
+  box-shadow: 0 0 0 1.5px var(--ac);
+}
+
+.stage.is-done,
+.stage.is-now {
+  color: var(--tx);
+}
+
+.stage.is-now .stage-label {
+  font-weight: 800;
+}
+
+.stage.is-now .stage-dot::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--ac);
+  animation: ping 1.8s var(--ease-out) infinite;
+}
+
+@keyframes ping {
+  from {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+.stage-time {
+  color: var(--mu);
+  font-size: var(--fs-xs);
+}
+
+.tracker .btn {
+  margin-top: 10px;
+}
+
+.review-lines {
+  display: grid;
+  gap: 8px;
+}
+
+.review-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.review-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line-strong);
+  font-weight: 700;
+}
+
+.review-total b {
+  font-size: var(--fs-xl);
+  letter-spacing: -0.02em;
+}
+
+.ack-check {
+  margin-top: 10px;
+}
+
+.dialog-wide {
+  width: min(560px, calc(100vw - 28px));
+}
+
+.dish-grid + .more-row,
+.more-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.browse-grid {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.filters {
+  display: grid;
+  gap: 16px;
+}
+
+.filters .card-title {
+  margin-bottom: 0;
+}
+
+.filters .label {
+  font-weight: 700;
+  font-size: var(--fs-xs);
+  color: var(--mu);
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.radio input {
+  accent-color: var(--ac);
+  width: 17px;
+  height: 17px;
+}
+
+.locked {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.restaurant-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.restaurant-head h1 {
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.menu-tools {
+  flex-wrap: wrap;
+}
+
+.skipped-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.orders-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.order-list,
+.run-list {
+  display: grid;
+  gap: 8px;
+}
+
+.order-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  white-space: normal;
+  border-radius: var(--r-md);
+  background: var(--s1);
+  border: 1px solid var(--line);
+  transition:
+    border-color var(--t-fast),
+    background var(--t-fast);
+}
+
+.order-row:hover {
+  border-color: var(--ac-edge);
+}
+
+.order-row[aria-pressed="true"] {
+  border-color: var(--ac);
+  background: var(--ac-wash);
+}
+
+.run-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.events {
+  display: grid;
+  gap: 10px;
+}
+
+.event {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--s2);
+}
+
+.event > svg {
+  margin-top: 2px;
+  color: var(--ac-hi);
+}
+
+.rules {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.rules dt {
+  font-weight: 800;
+}
+
+.rules dd {
+  margin: 2px 0 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.stat {
+  display: grid;
+  gap: 2px;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--s1);
+  border: 1px solid var(--line);
+}
+
+.stat b {
+  font-size: var(--fs-xl);
+  letter-spacing: -0.02em;
+}
+
+.steps {
+  display: grid;
+  gap: 8px;
+}
+
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--s2);
+}
+
+.step.is-bad {
+  background: var(--danger-wash);
+}
+
+.step-kind {
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: var(--s3);
+  font-size: var(--fs-xs);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 10px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.table th {
+  color: var(--mu);
+  font-weight: 700;
+  font-size: var(--fs-xs);
+}
+
+.copybox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--r-md);
+  background: var(--s2);
+  border: 1px solid var(--line-strong);
+}
+
+.copybox code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+}
+
+pre.code {
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.tool-list {
+  display: grid;
+  gap: 12px;
+}
+
+.tool-list p {
+  font-size: var(--fs-xs);
+}
+
+@media (max-width: 1100px) {
+  .browse-grid,
+  .orders-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+.page-anim {
+  min-width: 0;
+}
+
+.dish-grid .dish-card,
+.cart-line,
+.order-row,
+.persona-card {
+  animation: rise 0.5s var(--ease-out) both;
+}
+
+.dish-grid .dish-card:nth-child(3n + 2) {
+  animation-delay: 0.05s;
+}
+
+.dish-grid .dish-card:nth-child(3n) {
+  animation-delay: 0.1s;
+}
+
+.add-round.is-done {
+  animation: pop 0.45s var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dish-grid .dish-card,
+  .cart-line,
+  .order-row,
+  .persona-card,
+  .add-round.is-done {
+    animation: none;
+  }
+}
