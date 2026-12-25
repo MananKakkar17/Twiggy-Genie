@@ -13,7 +13,10 @@ router = APIRouter(prefix="/api/eval", tags=["eval"])
 @router.post(
     "/token",
     response_model=EvalTokenOut,
-    dependencies=[Depends(rate_limit("eval", 120, 60))],
+    dependencies=[
+        Depends(rate_limit("eval", 120, 60)),
+        Depends(rate_limit("eval_hour", 1500, 3600)),
+    ],
 )
 def create_eval_token(
     session: SessionDep, body: Annotated[EvalProfileIn | None, Body()] = None

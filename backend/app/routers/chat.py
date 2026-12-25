@@ -22,7 +22,7 @@ from app.config import get_settings
 from app.db import get_engine
 from app.deps import AuthContext, get_auth, parse_bearer
 from app.errors import DomainError
-from app.ratelimit import too_many
+from app.ratelimit import client_ip, too_many
 from app.services import agent_store, preferences
 from app.services.guardrail_log import record_event
 
@@ -82,6 +82,8 @@ async def chat(
     limit = get_settings().chat_rate_limit_per_minute
     if too_many("chat", str(user_id), limit, 60):
         raise DomainError("RATE_LIMITED", "Too many messages. Wait a moment.", 429)
+    if too_many("chat_ip_hour", client_ip(request), get_settings().chat_ip_limit_per_hour, 3600):
+        raise DomainError("RATE_LIMITED", "Too many messages from this network. Try later.", 429)
     text = body.message.strip()
     if not text:
         raise DomainError("INVALID_INPUT", "Say something first.", 422)

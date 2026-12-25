@@ -108,8 +108,10 @@ def test_expired_token_is_rejected(client, db_session):
 def test_rate_limit_applies_to_login(client, set_env):
     set_env(rate_limit_enabled="true")
     codes = [
-        client.post("/api/auth/login", json={"email": "a@b.com", "password": "x"}).status_code
-        for _ in range(21)
+        client.post(
+            "/api/auth/login", json={"email": f"a{i}@b.com", "password": "x"}
+        ).status_code
+        for i in range(21)
     ]
     assert codes[:20] == [401] * 20
     assert codes[20] == 429

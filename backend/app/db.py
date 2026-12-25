@@ -17,10 +17,28 @@ def normalize_url(url: str) -> str:
     return url
 
 
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def _needs_tls(url: str) -> bool:
+    if get_settings().app_env != "production" or "sslmode=" in url:
+        return False
+    host = url.split("@")[-1].split("/")[0].split(":")[0]
+    return host not in LOCAL_HOSTS
+
+
 @lru_cache
 def _engine_for(url: str) -> Engine:
+    connect_args: dict[str, object] = {"connect_timeout": 10}
+    if _needs_tls(url):
+        connect_args["sslmode"] = "require"
     return create_engine(
-        normalize_url(url), pool_pre_ping=True, connect_args={"connect_timeout": 5}
+        normalize_url(url),
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=5,
+        pool_recycle=300,
+        connect_args=connect_args,
     )
 
 

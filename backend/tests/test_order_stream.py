@@ -37,7 +37,7 @@ def test_the_stream_pushes_every_stage_until_delivered(
 
     def run_clock():
         while not stop.is_set():
-            fake_clock.advance(minutes=2)
+            fake_clock.advance(seconds=20)
             time.sleep(0.04)
 
     def begin():

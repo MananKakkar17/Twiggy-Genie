@@ -14,6 +14,7 @@ from app.commerce_schemas import (
     PlaceOrderIn,
     PreviewOut,
 )
+from app.config import get_settings
 from app.db import get_engine
 from app.deps import AuthDep, SessionDep, parse_bearer
 from app.domain import lifecycle
@@ -26,6 +27,7 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 STREAM_TICK_SECONDS = 2.0
 STREAM_PING_SECONDS = 15.0
 STREAM_MAX_SECONDS = 2400.0
+_open_streams: dict[str, int] = {}
 TERMINAL = frozenset({lifecycle.DELIVERED, lifecycle.CANCELLED})
 
 
@@ -84,6 +86,8 @@ async def stream(
             headers={"WWW-Authenticate": "Bearer"},
         )
     first = await anyio.to_thread.run_sync(_snapshot, raw, order_id)
+    if _open_streams.get(raw, 0) >= get_settings().max_streams_per_user:
+        raise HTTPException(status_code=429, detail="Too many open live streams")
 
     async def feed():
         last = first["status"]
@@ -91,6 +95,18 @@ async def stream(
         if last in TERMINAL:
             yield _frame("end")
             return
+        _open_streams[raw] = _open_streams.get(raw, 0) + 1
+        try:
+            async for chunk in follow(last):
+                yield chunk
+        finally:
+            remaining = _open_streams.get(raw, 1) - 1
+            if remaining > 0:
+                _open_streams[raw] = remaining
+            else:
+                _open_streams.pop(raw, None)
+
+    async def follow(last):
         waited = 0.0
         quiet = 0.0
         while waited < STREAM_MAX_SECONDS:

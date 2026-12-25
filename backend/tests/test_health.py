@@ -16,3 +16,9 @@ def test_health_reports_error_instead_of_crashing_when_db_is_unreachable(client,
     assert response.status_code == 200
     assert response.json()["db"] == "error"
     assert "nothing" not in response.text
+
+
+def test_ping_never_touches_the_database(client, set_env):
+    set_env(database_url="postgresql://nobody:nothing@127.0.0.1:1/none")
+    response = client.get("/ping")
+    assert response.status_code == 200 and response.json() == {"ok": True}

@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.env.*
+private
+dataset
+evals
+frontend
+**/node_modules
+**/__pycache__
+**/.venv
+**/.pytest_cache
+**/.ruff_cache
+backend/tests
+*.md

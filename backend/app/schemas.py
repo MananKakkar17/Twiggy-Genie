@@ -118,6 +118,7 @@ class EvalProfileIn(ProfileIn):
 
 
 class SignupIn(BaseModel):
+    website: str = Field(default="", max_length=200)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     name: PersonName

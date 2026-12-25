@@ -6,7 +6,68 @@ Order food from any AI assistant over MCP. This repo has three pieces:
 2. **Twiggy MCP server**: the same commerce features as MCP tools (Streamable HTTP, bearer token per user).
 3. **Genie**: Twiggy's own web chat agent, which uses the same MCP tools.
 
-> Status: in progress. Done so far: auth and profile, dataset, commerce API, safety rules, the MCP server, the Genie agent API, the React web app, and the eval script.
+## Live demo
+
+| | Address |
+|---|---|
+| Web app | `LIVE_WEB_URL` |
+| API and docs | `LIVE_API_URL/docs` |
+| MCP endpoint | `LIVE_API_URL/mcp` |
+
+The API runs on a free host that sleeps when nobody uses it. The first request after a quiet spell can take up to a
+minute; a keep-alive ping (`.github/workflows/keepalive.yml`) keeps it awake most of the time.
+
+## Try it in 60 seconds
+
+- **Web app:** open the web address and press one of the four **test persona** buttons (default, Jain with a
+  ₹500 budget, no peanut with ₹300, and one that goes above ₹2,000). Each one signs in as a fresh user with that
+  profile. There are no shared passwords. You can also sign up with any email and a password of 8 or more characters.
+- **API or MCP client:** get a token with `POST /api/eval/token` (see "Getting a test token" below), then use it as
+  `Authorization: Bearer <token>` on `/api/...` and on `/mcp`.
+- Say "order 2 masala dosa" or "something spicy under 300". Genie shows a cart preview and waits for your yes.
+
+## Feature status
+
+| Area | Status |
+|---|---|
+| Auth and profile (email and password, bearer tokens, diet, allergens, budget, address) | Done |
+| Commerce API (search, menus, carts, preview, orders, simulator) | Done |
+| MCP server at `/mcp` (12 tools including the 8 required, typed schemas, `place_order` needs a valid confirmation id) | Done |
+| Genie agent (multi-turn, one clarifying question, always previews and waits for yes) | Done |
+| Guardrails in code (allergen, diet, budget, over ₹2,000 second yes, injected restaurant text) | Done |
+| Eval script (46 requests, 43 passed, 0 safety violations) | Done |
+| Streaming answer with visible tool calls and live cart panel | Done |
+| Preference memory | Done |
+| Live order tracking pushed into the chat | Done |
+| Voice ordering (browser speech recognition, English and Hindi, read aloud) | Done, needs Chrome, Edge or Safari |
+| Hinglish | Done |
+| Suggestions by time of day and weather | Done |
+| Group orders from a shared link | Not built |
+| Demo payments tab (visual only, no real money) | Done, extra |
+
+## Security
+
+Built for a public, free-hosted deployment. Everything below is in code and covered by tests.
+
+| Risk | What stops it |
+|---|---|
+| SQL injection | Every query goes through SQLAlchemy with bound parameters; there is no hand-built SQL. A test sends classic injection strings to every input kind and checks that the tables are intact. |
+| Stolen database | Passwords are hashed with scrypt and a random salt; tokens are stored only as SHA-256 hashes, so a leaked table gives no usable login. |
+| Password guessing | 20 login attempts a minute per address, plus a 15 minute lock after 5 wrong passwords for that email from that address. A dummy hash is checked for unknown emails so timing does not reveal who has an account. |
+| Bots and mass signups | 5 signups a minute and 30 an hour per address, a hidden trap field that real users never fill, a cap on demo-token creation, and old demo accounts are purged after 3 days so the free database cannot be filled. |
+| Floods | A per-address cap on all `/api` calls, a per-user cap on chat messages, a per-address hourly chat cap (so many accounts cannot drain the free AI quota), a cap on open live-tracking connections, and a 256 KB request body limit. |
+| Spoofed client address | The address used for limits comes from the proxy's own entry in `X-Forwarded-For` (`TRUSTED_PROXY_HOPS`) or a trusted header (`CLIENT_IP_HEADER`), never from a header the caller can forge. `GET /health` shows the address the server sees. |
+| Cross-site abuse | CORS allows only the configured web address, specific methods and headers; tokens travel in the `Authorization` header, not cookies. The web app is served with a strict Content-Security-Policy, frame blocking, no-sniff and referrer headers. |
+| Eavesdropping | HTTPS everywhere (Render and Vercel), HSTS in production, and the database connection requires TLS when `APP_ENV=production`. |
+| Prompt injection | Restaurant text is cleaned on load and on every response and never sent to the model; the model cannot call `place_order`; a plain yes is handled by code. |
+| Unsafe orders | Allergen, diet, budget and high-value rules run in the API itself, so no client or prompt can skip them. A confirmation id is single use and expires. |
+| Secrets | `.env` is ignored by git; the history was scanned for keys and database passwords and has none; dependencies were checked with `pip-audit` and `npm audit` (no known vulnerabilities at the time of the last run). |
+| Data growth | Expired tokens and demo accounts (with their carts and orders) are deleted every hour. |
+
+Known limits, on purpose: the rate-limit counters live in memory, so they reset when the free instance restarts and
+are per instance; login tokens are kept in the browser's local storage (protected by the Content-Security-Policy
+rather than an HTTP-only cookie); there is no CAPTCHA (a real bot wall such as Cloudflare Turnstile is the next step);
+and the database user owns its tables so the app can create them on first start.
 
 ## Layout
 
@@ -262,6 +323,29 @@ re-run, but a full re-run waits for the free daily quota. Things the numbers do 
 | `MCP_RATE_LIMIT_PER_MINUTE` | `300` | requests per minute per token on `/mcp` |
 | `CHAT_RATE_LIMIT_PER_MINUTE` | `30` | chat messages per minute per user |
 | `LLM_CACHE_DIR` | none | folder where model answers are recorded and replayed (evals, tests) |
+| `APP_ENV` | `development` | set to `production` online: turns on HSTS and requires TLS to the database |
+| `TRUSTED_PROXY_HOPS` | `0` | how many proxies sit in front of the API; `1` on Render. The client address is then the last `X-Forwarded-For` entry |
+| `CLIENT_IP_HEADER` | none | alternative: a header your host sets and clients cannot forge, such as `cf-connecting-ip` |
+| `GLOBAL_RATE_LIMIT_PER_MINUTE` | `900` | all `/api` calls per address per minute |
+| `CHAT_IP_LIMIT_PER_HOUR` | `150` | chat messages per address per hour |
+| `MAX_BODY_BYTES` | `262144` | largest accepted request body |
+| `MAX_STREAMS_PER_USER` | `6` | open live-tracking connections per user |
+| `PURGE_EVAL_USERS_AFTER_DAYS` | `3` | demo accounts older than this are deleted (`0` keeps them) |
+| `SEED_WHEN_EMPTY` | `true` | load the 120 restaurants and 3,000 dishes on start when the tables are empty |
+
+## Deploy
+
+The API is a container (`Dockerfile`, blueprint in `render.yaml`) on Render's free plan, the database is Neon
+Postgres, and the web app is on Vercel.
+
+1. **Database:** create a Neon project and copy its connection string (it ends in `?sslmode=require`).
+2. **API:** create a Render web service from this repo using `render.yaml`. Set `DATABASE_URL`, `GROQ_API_KEY` and
+   `CORS_ORIGINS` (the Vercel address). The first start creates the tables and loads the dataset by itself.
+3. **Web app:** import the repo in Vercel with the root directory `frontend` and set `VITE_API_URL` (the Render
+   address) and `VITE_SITE_URL` (the Vercel address, for the link preview image).
+4. **Keep-alive:** set the repository variable `API_URL` so the scheduled workflow pings `/ping` (it never touches
+   the database, so the free database can still sleep).
+5. **Check:** open `API/health` (it shows `"db": "ok"` and the address the server sees for you).
 
 ## Run the tests
 
@@ -274,3 +358,26 @@ The tests use their own database named after yours with `_test` added, created a
     cd ../frontend
     npm test
     npm run lint
+
+## AI usage log
+
+This project was built with an AI coding assistant, and it also uses AI at run time. Both are listed here.
+
+**While building.** I worked with Claude Code (Anthropic, Claude Sonnet and Opus models) in a chat-driven loop, one
+phase at a time: scaffold and data, commerce API, safety rules, MCP server, the Genie agent, the web app, evals, and
+the extras. For each phase the assistant proposed a plan, wrote the code and the tests, and ran them, and I reviewed
+the result, tried it in the browser, reported problems and approved it before the next phase. Most of the code and
+tests were written by the assistant. What was mine: the requirements and the scope, the choice of stack and free
+services, the visual design direction (the orange and cream theme, the layouts and the reference screens), the safety
+rules to enforce in code, every go or no-go decision between phases, and the feature requests added along the way
+(the payments tab, voice that sends by itself, payment before "order placed", Hinglish, security hardening). The
+assistant also ran the dependency audits, the secret scan and the container smoke test described above.
+
+**What the AI got wrong and tests or I caught.** The early eval runs found Genie using the saved budget as a price filter, treating "spicy" as a dish name and
+asking "proceed?" instead of showing a preview; all were fixed in the prompt and in code. Browser checks found
+styles clashing between pages, a cut-off button on small phones, and suggestions that came back empty for a strict
+diet; all were fixed and covered by tests where it made sense.
+
+**At run time.** Genie calls Groq's free models (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`)
+through LangGraph. The model only talks and chooses tools; every safety decision is made by code. Voice input and
+read-aloud use the browser's own speech features, not an AI service of ours.

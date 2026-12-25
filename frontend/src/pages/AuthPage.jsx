@@ -35,6 +35,7 @@ export default function AuthPage({ mode }) {
     name: "",
     email: "",
     password: "",
+    website: "",
     city: "Bengaluru",
     diet: "veg",
     allergens: [],
@@ -74,6 +75,7 @@ export default function AuthPage({ mode }) {
     try {
       if (signingUp) {
         await signup({
+          website: values.website,
           email: values.email.trim(),
           password: values.password,
           name: values.name.trim(),
@@ -119,6 +121,12 @@ export default function AuthPage({ mode }) {
 
       <div className="auth-main">
         <form className="auth-card card" onSubmit={submit} noValidate>
+          {signingUp ? (
+            <div className="hp-field" aria-hidden="true">
+              <label htmlFor="website">Leave this empty</label>
+              <input id="website" name="x-hp-trap" type="text" tabIndex={-1} autoComplete="off" value={values.website} onChange={set("website")} />
+            </div>
+          ) : null}
           <h2>{signingUp ? "Create your account" : "Sign in"}</h2>
           {notice ? (
             <p className="notice notice-warn" role="status">

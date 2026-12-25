@@ -1,14 +1,17 @@
 import { Link } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
+import { API_BASE } from "../../lib/config.js";
 import Reveal from "./Reveal.jsx";
 
 const TOOLS = ["search_restaurants", "get_menu", "add_to_cart", "view_cart", "preview_order", "place_order", "track_order", "cancel_order"];
+
+const HOST = API_BASE || (typeof window === "undefined" ? "https://YOUR-TWIGGY-HOST" : window.location.origin);
 
 const CONFIG = `{
   "mcpServers": {
     "twiggy": {
       "type": "http",
-      "url": "https://YOUR-TWIGGY-HOST/mcp",
+      "url": "${HOST}/mcp",
       "headers": { "Authorization": "Bearer YOUR_TOKEN" }
     }
   }
