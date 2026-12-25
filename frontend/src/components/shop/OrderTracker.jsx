@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import usePayments from "../../hooks/usePayments.js";
 import { api } from "../../lib/api.js";
 import { minutes, shortId } from "../../lib/money.js";
 import { STAGES, isActive, stageIndex, stageTimes } from "../../lib/orderStages.js";
@@ -15,6 +17,7 @@ function clock(iso) {
 export default function OrderTracker({ order, compact = false }) {
   const { applyOrder } = useShop();
   const toast = useToast();
+  const { paid } = usePayments();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -53,14 +56,16 @@ export default function OrderTracker({ order, compact = false }) {
   const index = stageIndex(order.status);
   const times = stageTimes(order.history);
   const live = isActive(order.status);
-  const fill = cancelled ? 0 : index / (STAGES.length - 1);
+  const held = live && !paid[order.id];
+  const shownIndex = held ? -1 : index;
+  const fill = cancelled || held ? 0 : index / (STAGES.length - 1);
 
   return (
     <section className="card tracker" aria-label="Live order">
       <h2 className="card-title">
         Live order
         <span className={`pill ${cancelled ? "pill-danger" : live ? "pill-ac" : ""}`}>
-          {cancelled ? "Cancelled" : live ? "In progress" : "Delivered"}
+          {cancelled ? "Cancelled" : held ? "Waiting for payment" : live ? "In progress" : "Delivered"}
         </span>
       </h2>
       <p className="tracker-note">
@@ -70,14 +75,16 @@ export default function OrderTracker({ order, compact = false }) {
       <p className="muted tracker-note" aria-live="polite">
         {cancelled
           ? order.cancel_reason || "This order was cancelled."
-          : live
+          : held
+            ? "Pay to place this order. Tracking starts after you pay."
+            : live
             ? `About ${minutes(order.eta_minutes_remaining)} to go`
             : `Delivered${times.DELIVERED ? ` at ${clock(times.DELIVERED)}` : ""}`}
       </p>
       {cancelled ? null : (
         <ol className="stages" style={{ "--fill": fill }}>
           {STAGES.map((stage, i) => {
-            const state = i < index ? "done" : i === index ? (live ? "now" : "done") : "next";
+            const state = i < shownIndex ? "done" : i === shownIndex ? (live ? "now" : "done") : "next";
             return (
               <li key={stage.key} className={`stage is-${state}`} aria-current={state === "now" ? "step" : undefined}>
                 <span className="stage-dot" />
@@ -88,10 +95,21 @@ export default function OrderTracker({ order, compact = false }) {
           })}
         </ol>
       )}
-      {!compact && order.can_cancel ? (
-        <button type="button" className="btn btn-sm btn-danger" onClick={() => setAsking(true)}>
-          Cancel order
-        </button>
+      {!compact && !cancelled ? (
+        <div className="tracker-actions">
+          {paid[order.id] ? (
+            <span className="pill pill-ok">Paid, ref {paid[order.id].reference}</span>
+          ) : cancelled || !live ? null : (
+            <Link to={`/app/payments?order=${order.id}`} className="btn btn-sm">
+              Pay now
+            </Link>
+          )}
+          {order.can_cancel ? (
+            <button type="button" className="btn btn-sm btn-danger" onClick={() => setAsking(true)}>
+              Cancel order
+            </button>
+          ) : null}
+        </div>
       ) : null}
       <Dialog open={asking} onClose={() => setAsking(false)} title="Cancel this order?">
         <p className="muted">

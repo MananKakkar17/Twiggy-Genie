@@ -226,4 +226,57 @@ describe("chatReducer", () => {
     const state = run([{ type: "from_the_future", x: 1 }]);
     expect(lastTurn(state).blocks).toEqual([]);
   });
+
+  it("pushes a tracking line when a tracked order changes status", () => {
+    const order = { id: "o1", status: "PLACED" };
+    let state = run([{ type: "order", order: { order_id: "o1", status: "PLACED", restaurant: { id: "R001", name: "A" }, items: [], total: 100, history: [] } }, { type: "done" }]);
+    expect(state.tracked.o1).toBe("PLACED");
+    state = chatReducer(state, { type: "order_update", order, now: 5 });
+    expect(state.turns.some((t) => t.kind === "tracking")).toBe(false);
+    state = chatReducer(state, { type: "order_update", order: { ...order, status: "ACCEPTED" }, now: 6 });
+    state = chatReducer(state, { type: "order_update", order: { ...order, status: "ACCEPTED" }, now: 7 });
+    state = chatReducer(state, { type: "order_update", order: { ...order, status: "PREPARING" }, now: 8 });
+    const tracking = state.turns.filter((t) => t.kind === "tracking");
+    expect(tracking).toHaveLength(1);
+    expect(tracking[0].blocks.map((b) => b.status)).toEqual(["ACCEPTED", "PREPARING"]);
+    expect(tracking[0].role).toBe("assistant");
+  });
+
+  it("treats the first status of an order it did not place as a baseline", () => {
+    let state = chatReducer(initialChat, { type: "order_update", order: { id: "o9", status: "PREPARING" }, now: 1 });
+    expect(state.turns).toHaveLength(0);
+    state = chatReducer(state, { type: "order_update", order: { id: "o9", status: "OUT_FOR_DELIVERY" }, now: 2 });
+    expect(state.turns[0].blocks[0].label).toBe("Out for delivery");
+  });
+
+  it("holds updates until the running reply is finished so they never land in its turn", () => {
+    let state = run([{ type: "order", order: { order_id: "o2", status: "PLACED", restaurant: { id: "R001", name: "A" }, items: [], total: 100, history: [] } }]);
+    state = chatReducer(state, { type: "order_update", order: { id: "o2", status: "ACCEPTED" }, now: 3 });
+    expect(state.turns.filter((t) => t.kind === "tracking")).toHaveLength(0);
+    state = chatReducer(state, { type: "event", event: { type: "text", delta: "still talking" }, now: 4 });
+    expect(lastTurn(state).blocks.at(-1).text).toBe("still talking");
+    state = chatReducer(state, { type: "event", event: { type: "done" }, now: 5 });
+    expect(lastTurn(state).kind).toBe("tracking");
+    expect(state.queued).toEqual([]);
+  });
+
+  it("says the order is placed only once it is paid, then continues with status updates", () => {
+    let state = chatReducer(initialChat, { type: "order_paid", order: { id: "o5", status: "PLACED" }, now: 1 });
+    const line = state.turns[0].blocks[0];
+    expect(state.turns[0].kind).toBe("tracking");
+    expect(line.label).toBe("Order placed");
+    expect(line.text).toMatch(/Payment received/);
+    state = chatReducer(state, { type: "order_update", order: { id: "o5", status: "PLACED" }, now: 2 });
+    expect(state.turns[0].blocks).toHaveLength(1);
+    state = chatReducer(state, { type: "order_update", order: { id: "o5", status: "ACCEPTED" }, now: 3 });
+    expect(state.turns[0].blocks.map((b) => b.label)).toEqual(["Order placed", "Accepted"]);
+  });
+
+  it("queues the payment line while a reply is running", () => {
+    let state = run([{ type: "text", delta: "hello" }]);
+    state = chatReducer(state, { type: "order_paid", order: { id: "o6", status: "PLACED" }, now: 2 });
+    expect(state.turns.filter((t) => t.kind === "tracking")).toHaveLength(0);
+    state = chatReducer(state, { type: "event", event: { type: "done" }, now: 3 });
+    expect(lastTurn(state).blocks[0].label).toBe("Order placed");
+  });
 });

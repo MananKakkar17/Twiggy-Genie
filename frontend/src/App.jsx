@@ -11,6 +11,7 @@ const ConnectPage = lazy(() => import("./pages/app/ConnectPage.jsx"));
 const GeniePage = lazy(() => import("./pages/app/GeniePage.jsx"));
 const GuardrailsPage = lazy(() => import("./pages/app/GuardrailsPage.jsx"));
 const OrdersPage = lazy(() => import("./pages/app/OrdersPage.jsx"));
+const PaymentsPage = lazy(() => import("./pages/app/PaymentsPage.jsx"));
 const ProfilePage = lazy(() => import("./pages/app/ProfilePage.jsx"));
 const RestaurantPage = lazy(() => import("./pages/app/RestaurantPage.jsx"));
 const RunsPage = lazy(() => import("./pages/app/RunsPage.jsx"));
@@ -41,6 +42,7 @@ export default function App() {
               <Route path="browse" element={<BrowsePage />} />
               <Route path="restaurant/:id" element={<RestaurantPage />} />
               <Route path="orders" element={<OrdersPage />} />
+              <Route path="payments" element={<PaymentsPage />} />
               <Route path="guardrails" element={<GuardrailsPage />} />
               <Route path="runs" element={<RunsPage />} />
               <Route path="connect" element={<ConnectPage />} />

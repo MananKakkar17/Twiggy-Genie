@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
+import MemoryCard from "../../components/shop/MemoryCard.jsx";
 import usePageTitle from "../../hooks/usePageTitle.js";
 import { api } from "../../lib/api.js";
 import { allergenLabel, dietLabel } from "../../lib/personas.js";
@@ -150,6 +151,7 @@ export default function ProfilePage() {
           <p className="muted">Saving clears Genie's remembered searches so old results can't slip through.</p>
         </div>
       </form>
+      <MemoryCard />
     </div>
   );
 }

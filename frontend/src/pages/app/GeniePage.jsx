@@ -2,10 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import AssistantTurn from "../../components/chat/AssistantTurn.jsx";
 import Composer from "../../components/chat/Composer.jsx";
+import VoiceButtons, { VoiceNotes } from "../../components/chat/VoiceButtons.jsx";
+import useVoiceInput from "../../hooks/useVoiceInput.js";
 import DishImage from "../../components/DishImage.jsx";
 import Icon from "../../components/Icon.jsx";
 import Workspace from "../../components/shell/Workspace.jsx";
 import DishCard from "../../components/shop/DishCard.jsx";
+import RightNow from "../../components/shop/RightNow.jsx";
+import useSuggestions from "../../hooks/useSuggestions.js";
 import usePageTitle from "../../hooks/usePageTitle.js";
 import { api } from "../../lib/api.js";
 import { useAuth } from "../../state/AuthContext.jsx";
@@ -89,8 +93,15 @@ function Home() {
   const chat = useChat();
   const { user } = useAuth();
   const [text, setText] = useState("");
+  const voiceInput = useVoiceInput(text, setText, undefined, (spoken) => {
+    if (chat.running) return;
+    setText("");
+    chat.send(spoken);
+  });
+  const suggestions = useSuggestions();
   const submit = (event) => {
     event.preventDefault();
+    voiceInput.voice.stop();
     if (text.trim()) chat.send(text);
   };
   return (
@@ -98,7 +109,7 @@ function Home() {
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <p className="hero-greet">
-            {greeting()}
+            {suggestions?.greeting || greeting()}
             {user.is_eval ? "" : `, ${user.name.split(" ")[0]}`}
           </p>
           <h1 id="hero-title">
@@ -110,10 +121,12 @@ function Home() {
               Tell Genie what you want
             </label>
             <input id="home-ask" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask Genie to order..." maxLength={2000} autoComplete="off" />
+            <VoiceButtons input={voiceInput} />
             <button type="submit" disabled={!text.trim() || chat.running}>
               Ask
             </button>
           </form>
+          <VoiceNotes input={voiceInput} />
           <ul className="chips">
             {STARTERS.map((s) => (
               <li key={s}>
@@ -131,6 +144,7 @@ function Home() {
           <DishImage name="Veg Thali" className="hero-art-c" eager />
         </div>
       </section>
+      <RightNow data={suggestions} />
       <div className="home-cards">
         <Popular />
         <section className="tile">

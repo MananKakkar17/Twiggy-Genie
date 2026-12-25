@@ -1,8 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useSyncExternalStore } from "react";
 import { api } from "../lib/api.js";
 import { chatReducer, hasOpenPreview, initialChat } from "../lib/chatReducer.js";
 import { normalizeOrder } from "../lib/normalize.js";
-import { StreamInterrupted, streamChat } from "../lib/sse.js";
+import { paymentsSnapshot, subscribePayments } from "../lib/payments.js";
+import { isActive } from "../lib/orderStages.js";
+import { StreamInterrupted, streamChat, watchOrder } from "../lib/sse.js";
 import { readStored, writeStored } from "../lib/storage.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useShop } from "./ShopContext.jsx";
@@ -34,6 +36,66 @@ export function ChatProvider({ children }) {
   const runningRef = useRef(false);
   const controllerRef = useRef(null);
   const userId = user?.id ?? null;
+  const watchers = useRef(new Map());
+  const paid = useSyncExternalStore(subscribePayments, () => paymentsSnapshot(userId));
+  const seenPaid = useRef(null);
+  const shopRef = useRef(shop);
+
+  useEffect(() => {
+    shopRef.current = shop;
+  }, [shop]);
+
+  const startWatch = useCallback(
+    (orderId) => {
+      if (!token || watchers.current.has(orderId)) return;
+      const controller = new AbortController();
+      watchers.current.set(orderId, controller);
+      const onOrder = (raw) => {
+        const order = normalizeOrder(raw);
+        shopRef.current.upsertOrder(order);
+        dispatch({ type: "order_update", order });
+      };
+      (async () => {
+        for (let attempt = 0; attempt < 4 && !controller.signal.aborted; attempt += 1) {
+          try {
+            if (await watchOrder({ orderId, token, signal: controller.signal, onOrder })) break;
+          } catch (error) {
+            if (controller.signal.aborted || error.status === 404 || error.status === 401) break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 3000 * (attempt + 1)));
+        }
+        watchers.current.delete(orderId);
+      })();
+    },
+    [token],
+  );
+
+  const watchedOrderIds = shop.orders.filter((o) => isActive(o.status) && paid[o.id]).map((o) => o.id).join(",");
+  useEffect(() => {
+    watchedOrderIds.split(",").filter(Boolean).forEach(startWatch);
+  }, [watchedOrderIds, startWatch]);
+
+  useEffect(() => {
+    const ids = Object.keys(paid);
+    if (seenPaid.current === null) {
+      seenPaid.current = new Set(ids);
+      return;
+    }
+    ids.forEach((id) => {
+      if (seenPaid.current.has(id)) return;
+      seenPaid.current.add(id);
+      const order = shop.orders.find((o) => o.id === id);
+      if (order && order.status !== "CANCELLED") dispatch({ type: "order_paid", order });
+    });
+  }, [paid, shop.orders]);
+
+  useEffect(() => {
+    const open = watchers.current;
+    return () => {
+      open.forEach((controller) => controller.abort());
+      open.clear();
+    };
+  }, []);
 
   useEffect(() => {
     stateRef.current = state;
@@ -69,7 +131,10 @@ export function ChatProvider({ children }) {
     (event) => {
       dispatch({ type: "event", event });
       if (event.type === "cart") shop.setCartFromAgent(event.cart);
-      else if (event.type === "order") shop.upsertOrder(normalizeOrder(event.order));
+      else if (event.type === "order") {
+        const order = normalizeOrder(event.order);
+        shop.upsertOrder(order);
+      }
       else if (event.type === "run_started" && key) writeStored(key, event.conversation_id);
     },
     [shop, key],

@@ -9,6 +9,7 @@ import "./styles/shell.css";
 import "./styles/shop.css";
 import "./styles/chat.css";
 import "./styles/pages.css";
+import "./styles/payments.css";
 import "./styles/landing.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

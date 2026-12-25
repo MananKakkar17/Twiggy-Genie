@@ -1,0 +1,452 @@
+.pill-ok {
+  border-color: color-mix(in srgb, var(--veg) 40%, transparent);
+  background: var(--veg-wash);
+  color: var(--veg-tx);
+}
+
+.pay-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--warn-edge);
+  border-radius: var(--r-md);
+  background: var(--warn-wash);
+  color: var(--tx);
+  font-size: var(--fs-sm);
+}
+
+.pay-note svg {
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+.pay-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.pay-main {
+  display: grid;
+  gap: var(--sp-4);
+  min-height: 420px;
+  align-content: start;
+}
+
+.pay-methods {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 5px;
+  border-radius: var(--r-pill);
+  background: var(--s2);
+}
+
+.pay-method {
+  min-height: 44px;
+  border-radius: var(--r-pill);
+  font-weight: 700;
+  color: var(--mu);
+  white-space: nowrap;
+  transition:
+    background var(--t-med) var(--ease-out),
+    color var(--t-med) var(--ease-out),
+    box-shadow var(--t-med) var(--ease-out);
+}
+
+.pay-method[aria-checked="true"] {
+  background: var(--s1);
+  color: var(--ac-hi);
+  box-shadow: var(--shadow-card);
+}
+
+.pay-method:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pay-panel {
+  animation: rise 0.45s var(--ease-out) both;
+}
+
+.pay-upi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: var(--sp-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+}
+
+.pay-qr {
+  width: 148px;
+  height: 148px;
+  flex: none;
+  border: 6px solid #fff;
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-card);
+}
+
+.pay-chip {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: var(--s2);
+  font-size: var(--fs-sm);
+}
+
+.pay-card-wrap {
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: start;
+}
+
+.demo-card {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  width: min(100%, 340px);
+  aspect-ratio: 1.6;
+  padding: 20px;
+  border-radius: var(--r-lg);
+  background: linear-gradient(140deg, var(--navy-2), var(--navy) 60%, #0b1220);
+  color: #fff;
+  box-shadow: 0 24px 40px -24px color-mix(in srgb, var(--navy) 80%, transparent);
+}
+
+.demo-card::after {
+  content: "";
+  position: absolute;
+  inset: auto -30px -50px auto;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ac) 70%, transparent), transparent 70%);
+}
+
+.demo-card-brand {
+  font-weight: 800;
+}
+
+.demo-card-chip {
+  width: 38px;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #fdba74, #ea580c);
+}
+
+.demo-card-number {
+  font-size: var(--fs-lg);
+  letter-spacing: 0.06em;
+}
+
+.demo-card-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.pay-wallet {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+}
+
+.pay-wallet-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--ac-wash);
+  color: var(--ac-hi);
+}
+
+.pay-go {
+  white-space: nowrap;
+}
+
+.pay-progress {
+  display: grid;
+  gap: 8px;
+  min-height: 44px;
+  font-size: var(--fs-sm);
+}
+
+.pay-bar {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--s3);
+  overflow: hidden;
+}
+
+.pay-bar::after {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ac);
+  transform-origin: left;
+  animation: fill var(--ms) linear both;
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.pay-history {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pay-history li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pay-history li:last-child {
+  border-bottom: 0;
+}
+
+.pay-done {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-5) 0 var(--sp-2);
+  text-align: center;
+}
+
+.pay-burst {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: var(--sp-3);
+}
+
+.pay-check {
+  position: relative;
+  z-index: 2;
+  overflow: visible;
+}
+
+.pay-check-disc {
+  fill: var(--ac);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: disc 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  filter: drop-shadow(0 10px 14px color-mix(in srgb, var(--ac) 55%, transparent));
+}
+
+.pay-check-tick {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: tick 0.4s 0.4s var(--ease-out) forwards;
+}
+
+.pay-ring {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--ac);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring 1.1s var(--ease-out) both;
+}
+
+.pay-ring-1 {
+  animation-delay: 0.25s;
+}
+
+.pay-ring-2 {
+  animation-delay: 0.5s;
+}
+
+.pay-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  border-radius: 50%;
+  background: var(--colour);
+  opacity: 0;
+  animation: spark 0.95s var(--delay) var(--ease-out) both;
+}
+
+.pay-done-title {
+  margin: 0;
+  opacity: 0;
+  animation: rise 0.5s 0.55s var(--ease-out) forwards;
+}
+
+.pay-done-sub {
+  margin: 0;
+  color: var(--mu);
+  opacity: 0;
+  animation: rise 0.5s 0.62s var(--ease-out) forwards;
+}
+
+.pay-amount {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+  opacity: 0;
+  animation: rise 0.5s 0.65s var(--ease-out) forwards;
+}
+
+.pay-receipt {
+  display: grid;
+  gap: 0;
+  width: min(100%, 420px);
+  margin: var(--sp-2) 0;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--s2);
+  text-align: left;
+  opacity: 0;
+  animation: rise 0.5s 0.8s var(--ease-out) forwards;
+}
+
+.pay-receipt > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pay-receipt > div:last-child {
+  border-bottom: 0;
+}
+
+.pay-receipt dt {
+  color: var(--mu);
+}
+
+.pay-receipt dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.pay-done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  justify-content: center;
+  opacity: 0;
+  animation: rise 0.5s 0.95s var(--ease-out) forwards;
+}
+
+@keyframes disc {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes tick {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes spark {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+}
+
+@media (max-width: 920px) {
+  .pay-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pay-upi {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pay-check-disc,
+  .pay-ring,
+  .pay-spark,
+  .pay-panel,
+  .pay-bar::after {
+    animation: none;
+  }
+
+  .pay-ring,
+  .pay-spark {
+    display: none;
+  }
+
+  .pay-check-tick {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+
+  .pay-done-title,
+  .pay-done-sub,
+  .pay-amount,
+  .pay-receipt,
+  .pay-done-actions {
+    opacity: 1;
+    animation: none;
+  }
+
+  .pay-bar::after {
+    transform: scaleX(1);
+  }
+}

@@ -25,6 +25,12 @@ const PATHS = {
       <path d="M9 12l2.2 2.2L15.5 10" />
     </>
   ),
+  card: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13" rx="3" />
+      <path d="M3 10h18M7 15h3" />
+    </>
+  ),
   activity: <path d="M3 12h4l2.5-6.5 4 13L16 12h5" />,
   plug: (
     <>
@@ -57,6 +63,12 @@ const PATHS = {
     <>
       <path d="M12 21s6.5-5.6 6.5-11A6.5 6.5 0 005.5 10c0 5.4 6.5 11 6.5 11z" />
       <circle cx="12" cy="10" r="2.3" />
+    </>
+  ),
+  volume: (
+    <>
+      <path d="M4 9.5v5h3.5l4.5 3.5v-12L7.5 9.5z" />
+      <path d="M15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11" />
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,

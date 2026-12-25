@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api.js";
 import { countdown, inr, minutes, plural } from "../../lib/money.js";
 import { normalizePreview } from "../../lib/normalize.js";
@@ -11,6 +12,7 @@ import Icon from "../Icon.jsx";
 export default function CheckoutDialog({ open, onClose }) {
   const { placeFromReview, refreshCart } = useShop();
   const toast = useToast();
+  const navigate = useNavigate();
   const [phase, setPhase] = useState("loading");
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
@@ -46,12 +48,13 @@ export default function CheckoutDialog({ open, onClose }) {
     placingRef.current = true;
     setPlacing(true);
     try {
-      await placeFromReview({
+      const order = await placeFromReview({
         confirmation_id: preview.confirmation_id,
         acknowledged_warnings: needsAck && agreed ? preview.acknowledgement_required : [],
       });
-      toast("Your order is placed. Track it on the right.", { tone: "success", title: "Order placed" });
+      toast("Pay now to place your order.", { tone: "success", title: "Waiting for payment" });
       onClose();
+      navigate(`/app/payments?order=${order.id}`);
     } catch (failure) {
       setError(failure);
       setPhase("error");

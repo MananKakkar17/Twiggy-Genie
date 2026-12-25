@@ -6,7 +6,7 @@ import { useChat } from "../../state/ChatContext.jsx";
 import Icon from "../Icon.jsx";
 
 const CLOSED_WORDS = {
-  placed: "Order placed",
+  placed: "Sent to payment",
   replaced: "Replaced by a newer preview",
   stale: "Your cart changed after this preview. Ask Genie for a fresh one.",
   closed: "This preview is closed. Ask Genie for a fresh one.",

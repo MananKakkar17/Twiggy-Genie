@@ -145,6 +145,10 @@ export const api = {
   order: (id, signal) => request(`/api/orders/${encodeURIComponent(id)}`, { signal }),
   cancelOrder: (id, reason) =>
     request(`/api/orders/${encodeURIComponent(id)}/cancel`, { method: "POST", body: { reason: reason || null } }),
+  suggestions: (signal) => request("/api/suggestions", { signal }),
+  preferences: (signal) => request("/api/me/preferences", { signal }),
+  addNote: (text) => request("/api/me/preferences/notes", { method: "POST", body: { text } }),
+  removeNote: (id) => request(`/api/me/preferences/notes/${encodeURIComponent(id)}`, { method: "DELETE" }),
   guardrailEvents: (signal) => request("/api/guardrails/events", { signal }),
   conversation: (id, signal) => request(`/api/chat/${encodeURIComponent(id)}`, { signal }),
   runs: (params, signal) => request("/api/agent/runs", { params, signal }),

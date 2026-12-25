@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
 import OrderTracker from "../../components/shop/OrderTracker.jsx";
 import usePageTitle from "../../hooks/usePageTitle.js";
+import usePayments from "../../hooks/usePayments.js";
 import { inr, shortId } from "../../lib/money.js";
 import { isActive, statusLabel } from "../../lib/orderStages.js";
 import { useShop } from "../../state/ShopContext.jsx";
@@ -16,6 +17,7 @@ function when(iso) {
 export default function OrdersPage() {
   usePageTitle("Orders");
   const { orders, ordersLoaded } = useShop();
+  const { paid } = usePayments();
   const [chosen, setChosen] = useState(null);
   const selected = orders.find((o) => o.id === chosen) || orders.find((o) => isActive(o.status)) || orders[0] || null;
 
@@ -51,7 +53,10 @@ export default function OrdersPage() {
                       <span className="mono">#{shortId(order.id)}</span>, {when(order.placed_at)}
                     </span>
                   </span>
-                  <span className={`pill ${order.status === "CANCELLED" ? "pill-danger" : isActive(order.status) ? "pill-ac" : ""}`}>{statusLabel(order.status)}</span>
+                  {paid[order.id] ? <span className="pill pill-ok">Paid</span> : null}
+                  <span className={`pill ${order.status === "CANCELLED" ? "pill-danger" : isActive(order.status) ? "pill-ac" : ""}`}>
+                    {isActive(order.status) && !paid[order.id] ? "Waiting for payment" : statusLabel(order.status)}
+                  </span>
                   <b>{inr(order.total)}</b>
                 </button>
               </li>

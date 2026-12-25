@@ -23,7 +23,7 @@ from app.db import get_engine
 from app.deps import AuthContext, get_auth, parse_bearer
 from app.errors import DomainError
 from app.ratelimit import too_many
-from app.services import agent_store
+from app.services import agent_store, preferences
 from app.services.guardrail_log import record_event
 
 router = APIRouter(prefix="/api", tags=["agent"])
@@ -102,6 +102,12 @@ async def chat(
         "budget": profile.default_budget,
         "address": _address(profile),
     }
+    try:
+        memory = preferences.memory_line(await _db(preferences.view, user_id))
+    except Exception:
+        log.exception("could not load preferences")
+        memory = None
+    profile_view["memory"] = memory
     token = parse_bearer(request.headers.get("authorization")) or ""
     scope = (str(user_id), profile.updated_at.isoformat() if profile.updated_at else "")
     app = request.app

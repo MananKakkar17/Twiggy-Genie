@@ -1,6 +1,11 @@
+import asyncio
+import json
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Query
+import anyio
+from fastapi import APIRouter, Body, Header, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 
 from app.commerce_schemas import (
     CancelOrderIn,
@@ -9,10 +14,41 @@ from app.commerce_schemas import (
     PlaceOrderIn,
     PreviewOut,
 )
-from app.deps import AuthDep, SessionDep
+from app.db import get_engine
+from app.deps import AuthDep, SessionDep, parse_bearer
+from app.domain import lifecycle
+from app.errors import DomainError
 from app.services import orders as order_service
+from app.services.auth import resolve_token
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
+
+STREAM_TICK_SECONDS = 2.0
+STREAM_PING_SECONDS = 15.0
+STREAM_MAX_SECONDS = 2400.0
+TERMINAL = frozenset({lifecycle.DELIVERED, lifecycle.CANCELLED})
+
+
+def _snapshot(raw_token: str, order_id: str) -> dict:
+    engine = get_engine()
+    if engine is None:
+        raise DomainError("SERVICE_UNAVAILABLE", "The database is not available.", 503)
+    with Session(engine, expire_on_commit=False) as session:
+        token = resolve_token(session, raw_token)
+        if token is None:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid or expired token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        return order_service.track_order(session, token.user_id, order_id).model_dump(mode="json")
+
+
+def _frame(kind: str, order: dict | None = None) -> bytes:
+    body = {"type": kind}
+    if order is not None:
+        body["order"] = order
+    return f"event: {kind}\ndata: {json.dumps(body, ensure_ascii=False)}\n\n".encode()
 
 
 @router.post("/preview", response_model=PreviewOut)
@@ -32,6 +68,57 @@ def list_my_orders(
     auth: AuthDep, session: SessionDep, limit: Annotated[int, Query(ge=1, le=100)] = 20
 ) -> OrderListOut:
     return order_service.list_orders(session, auth.user.id, limit)
+
+
+@router.get("/{order_id}/stream")
+async def stream(
+    order_id: str,
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+) -> StreamingResponse:
+    raw = parse_bearer(authorization)
+    if raw is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Missing or malformed bearer token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    first = await anyio.to_thread.run_sync(_snapshot, raw, order_id)
+
+    async def feed():
+        last = first["status"]
+        yield _frame("status", first)
+        if last in TERMINAL:
+            yield _frame("end")
+            return
+        waited = 0.0
+        quiet = 0.0
+        while waited < STREAM_MAX_SECONDS:
+            await asyncio.sleep(STREAM_TICK_SECONDS)
+            waited += STREAM_TICK_SECONDS
+            quiet += STREAM_TICK_SECONDS
+            if await request.is_disconnected():
+                return
+            try:
+                current = await anyio.to_thread.run_sync(_snapshot, raw, order_id)
+            except Exception:
+                break
+            if current["status"] != last:
+                last = current["status"]
+                quiet = 0.0
+                yield _frame("status", current)
+            elif quiet >= STREAM_PING_SECONDS:
+                quiet = 0.0
+                yield b": ping\n\n"
+            if last in TERMINAL:
+                break
+        yield _frame("end")
+
+    return StreamingResponse(
+        feed(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/{order_id}", response_model=OrderOut)

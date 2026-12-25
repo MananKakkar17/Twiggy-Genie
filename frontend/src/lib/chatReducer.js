@@ -1,4 +1,5 @@
 import { cartSignature, normalizeOrder, normalizePreview } from "./normalize.js";
+import { UPDATE_TEXT, statusLabel } from "./orderStages.js";
 
 export const initialChat = {
   conversationId: null,
@@ -6,6 +7,8 @@ export const initialChat = {
   running: false,
   status: null,
   nextId: 1,
+  tracked: {},
+  queued: [],
 };
 
 function lastIndex(blocks, test) {
@@ -19,6 +22,40 @@ function updateAssistant(state, change) {
   const turns = state.turns.slice();
   turns[index] = change(turns[index]);
   return { ...state, turns };
+}
+
+const PAID_LINE = { label: "Order placed", text: "Payment received. Your order is placed and the restaurant has it." };
+
+function addTracking(state, order, at, paidNow = false) {
+  const line = paidNow
+    ? { kind: "update", status: order.status, ...PAID_LINE, at }
+    : { kind: "update", status: order.status, label: statusLabel(order.status), text: UPDATE_TEXT[order.status] || "", at };
+  const index = state.turns.findIndex((t) => t.kind === "tracking" && t.orderId === order.id);
+  if (index === -1) {
+    const turn = { id: state.nextId, role: "assistant", kind: "tracking", orderId: order.id, blocks: [line], llm: [], streaming: false };
+    return { ...state, turns: [...state.turns, turn], nextId: state.nextId + 1 };
+  }
+  const turns = state.turns.slice();
+  turns[index] = { ...turns[index], blocks: [...turns[index].blocks, line] };
+  return { ...state, turns };
+}
+
+function trackOrder(state, order, now) {
+  const before = state.tracked[order.id];
+  const next = { ...state, tracked: { ...state.tracked, [order.id]: order.status } };
+  if (before === undefined || before === order.status) return next;
+  if (state.running) return { ...next, queued: [...state.queued, { order, at: now }] };
+  return addTracking(next, order, now);
+}
+
+function payOrder(state, order, now) {
+  const next = { ...state, tracked: { ...state.tracked, [order.id]: order.status } };
+  if (state.running) return { ...next, queued: [...state.queued, { order, at: now, paidNow: true }] };
+  return addTracking(next, order, now, true);
+}
+
+function flushTracking(state) {
+  return state.queued.reduce((acc, item) => addTracking(acc, item.order, item.at, item.paidNow), { ...state, queued: [] });
 }
 
 function markOpenPreviews(state, patch) {
@@ -136,7 +173,8 @@ function applyEvent(state, event, now) {
       const tools = turn ? turn.blocks.filter((b) => b.kind === "tool") : [];
       const placed = tools.length > 0 && tools[tools.length - 1].name === "place_order";
       const base = placed ? closeOpenPreviews(state, "placed") : state;
-      return updateAssistant(base, (current) => ({
+      const tracked = { ...base, tracked: { ...base.tracked, [order.id]: order.status } };
+      return updateAssistant(tracked, (current) => ({
         ...current,
         blocks: [...current.blocks, { kind: "order", order, placed, text: event.text || "" }],
       }));
@@ -174,7 +212,7 @@ function applyEvent(state, event, now) {
         usage: event.usage || null,
         runStatus: event.status || null,
       }));
-      return { ...next, conversationId: event.conversation_id || next.conversationId };
+      return flushTracking({ ...next, conversationId: event.conversation_id || next.conversationId });
     }
     default:
       return state;
@@ -205,7 +243,7 @@ export function chatReducer(state, action) {
         streaming: false,
         blocks: [...turn.blocks, { kind: "error", code: action.code || "STREAM_ERROR", message: action.message }],
       }));
-      return next;
+      return flushTracking(next);
     }
     case "hydrate": {
       const turns = action.messages.map((message, index) => ({
@@ -222,6 +260,10 @@ export function chatReducer(state, action) {
         nextId: turns.length + 1,
       };
     }
+    case "order_update":
+      return trackOrder(state, action.order, action.now ?? Date.now());
+    case "order_paid":
+      return payOrder(state, action.order, action.now ?? Date.now());
     case "pending_sync":
       return action.pending ? state : closeOpenPreviews(state, "closed");
     case "invalidate_preview":

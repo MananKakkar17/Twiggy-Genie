@@ -78,6 +78,9 @@ Chennai, Pune. Spellings such as `non-veg`, `Tree Nut` or `bangalore` are normal
 | `POST /api/orders` | place the order with `{"confirmation_id": "...", "acknowledged_warnings": []}`; the id is single-use |
 | `GET /api/orders`, `GET /api/orders/{id}` | list and track orders |
 | `POST /api/orders/{id}/cancel` | cancel while PLACED, ACCEPTED or PREPARING |
+| `GET /api/orders/{id}/stream` | live order status as server-sent events: a `status` frame whenever the order moves, then `end` |
+| `GET /api/me/preferences`, `POST /api/me/preferences/notes`, `DELETE /api/me/preferences/notes[/{id}]` | what Genie remembers: favourites learned from orders, plus up to 8 short notes you write |
+| `GET /api/suggestions` | dishes for the time of day and weather in your city, filtered by your diet and allergens |
 | `GET /api/guardrails/events` | your own log of blocked attempts: allergen and diet conflicts, missing acknowledgements |
 
 Errors from the commerce endpoints look like `{"error": {"code": "RESTAURANT_CLOSED", "message": "..."}}`.
@@ -166,6 +169,31 @@ replays model answers, which keeps eval reruns free.
 
 Groq's free limits are small (about 100 requests a day and 8,000 tokens a minute per model on this account),
 so prompts and tool results are kept short.
+
+## Memory, live tracking, voice and Hinglish
+
+- **Preference memory.** Favourite dishes, cuisines and usual spice are worked out from your non-cancelled
+  orders; you can also add short notes ("I like it extra spicy"). Notes are cleaned, limited to 100 characters and
+  8 per user, and rejected if they read like instructions. The agent receives them as one line of plain data that
+  cannot change diet, allergens or budget and cannot order by itself. The Profile page shows and edits all of it.
+- **Live tracking in chat.** The web app opens `GET /api/orders/{id}/stream` for each active order and adds a
+  line to the chat when the status changes, with the compact tracker. A reply that is still streaming is never
+  interrupted: updates wait until it finishes.
+- **Time and weather suggestions.** `GET /api/suggestions` picks dishes for the Indian time of day (morning, lunch,
+  tea time, dinner, late night). Weather comes from Open-Meteo (no key), is cached for 30 minutes, and rain or
+  cold shifts the list to comfort food, heat to cooling dishes. If the weather service is down the list still
+  works. The list always obeys the user's diet and allergens.
+- **Voice.** The chat box has a microphone, a language toggle (English or Hindi/Hinglish) and a read-aloud
+  toggle, built on the browser's Web Speech API. It works in Chrome, Edge and Safari over HTTPS or localhost. The
+  spoken text appears in the box and is sent when the user stops talking. A mis-heard word still cannot place an
+  order by itself: every order needs a preview and an explicit yes, and a large one needs a second yes.
+- **Hinglish.** If the user writes Hindi, in English letters or Devanagari, the agent is told to answer in
+  Hinglish, and the messages written by code (the order preview, the second confirmation, the placed-order and
+  status texts, failures) switch to Hinglish too. A neutral reply such as "ok" keeps the language already in use.
+- **Payments tab.** A demo-only checkout for UPI, card or wallet with a success animation. Nothing is sent
+  anywhere; the paid state is kept in the browser. In the web app an order shows "Waiting for payment" after the
+  user's yes, and "Order placed" appears (with live tracking) only once it is paid. The API and MCP contract is
+  unchanged: `place_order` still creates the order immediately, so the payment step is a layer in the web app.
 
 ## Evals
 

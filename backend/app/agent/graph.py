@@ -9,6 +9,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agent.cards import dish_cards
 from app.agent.gate import is_affirmative, is_decline, wants_cancel
+from app.agent.language import resolve
 from app.agent.llm import LLM, LLMUnavailable
 from app.agent.present import (
     acknowledgement_text,
@@ -17,8 +18,9 @@ from app.agent.present import (
     order_text,
     place_failure_text,
     preview_text,
+    warning_text,
 )
-from app.agent.prompts import SYSTEM_PROMPT, profile_block
+from app.agent.prompts import SYSTEM_PROMPT, language_block, memory_block, profile_block
 from app.agent.router import choose_tier
 from app.agent.toolbox import CACHEABLE, CART_WRITES, McpToolbox, ToolResult, render_error
 from app.agent.trace import RunRecorder
@@ -47,6 +49,7 @@ class AgentState(TypedDict, total=False):
     busy: float | None
     cart_ready: bool
     seen_calls: list[str]
+    lang: str
 
 
 @dataclass
@@ -96,6 +99,7 @@ async def intake(state: AgentState, config: RunnableConfig) -> dict:
     text = state["user_text"]
     pending = state.get("pending")
     messages = [*state["messages"], {"role": "user", "content": text}]
+    lang = resolve(text, state.get("lang"))
     route = "agent"
     if pending:
         if is_affirmative(text):
@@ -116,13 +120,27 @@ async def intake(state: AgentState, config: RunnableConfig) -> dict:
         "busy": None,
         "cart_ready": False,
         "seen_calls": [],
+        "lang": lang,
     }
+
+
+def _lang(state: AgentState) -> str:
+    return state.get("lang") or "en"
+
+
+def _budget(deps: Deps) -> int | None:
+    return deps.profile.get("budget")
 
 
 async def ask_ack(state: AgentState, config: RunnableConfig) -> dict:
     deps = _deps(config)
     pending = {**state["pending"], "stage": "ack_asked"}
-    text = acknowledgement_text(pending["warning_messages"])
+    lang = _lang(state)
+    texts = [
+        warning_text(code, pending["total"], _budget(deps) or pending["total"], lang, message)
+        for code, message in zip(pending["warnings"], pending["warning_messages"], strict=False)
+    ] or pending["warning_messages"]
+    text = acknowledgement_text(texts, lang)
     deps.recorder.gate("acknowledgement_asked", ",".join(pending["warnings"]), blocked=False)
     await deps.emit(
         {
@@ -152,13 +170,15 @@ async def place(state: AgentState, config: RunnableConfig) -> dict:
     deps.recorder.tool("place_order", json.dumps(arguments), result)
     await deps.emit(_tool_event(call_id, "place_order", result))
     if result.ok:
-        text = order_text(result.data)
+        text = order_text(result.data, _lang(state))
         await deps.emit({"type": "order", "order": result.data, "text": text})
         cart = await deps.toolbox.call("view_cart", {})
         if cart.ok:
             await deps.emit({"type": "cart", "cart": cart.data})
     else:
-        text = place_failure_text(result.code or "", result.data["error"]["message"])
+        text = place_failure_text(
+            result.code or "", result.data["error"]["message"], _lang(state)
+        )
     await _say(deps, text)
     return {
         "messages": [*state["messages"], {"role": "assistant", "content": text}],
@@ -172,6 +192,16 @@ async def agent(state: AgentState, config: RunnableConfig) -> dict:
     prompt = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "system", "content": profile_block(deps.profile)},
+        *(
+            [{"role": "system", "content": memory}]
+            if (memory := memory_block(deps.profile))
+            else []
+        ),
+        *(
+            [{"role": "system", "content": note}]
+            if (note := language_block(state.get("lang")))
+            else []
+        ),
         *build_history(messages, state["turn_start"]),
     ]
     tier = choose_tier(state["user_text"])
@@ -194,7 +224,7 @@ async def agent(state: AgentState, config: RunnableConfig) -> dict:
     except LLMUnavailable as exc:
         if state["llm_calls"] == 0:
             return {"busy": exc.retry_after, "route": "end"}
-        text = busy_text(exc.retry_after)
+        text = busy_text(exc.retry_after, _lang(state))
         await deps.emit({"type": "busy", "retry_after": max(round(exc.retry_after), 5)})
         await _say(deps, text)
         return {"messages": [*messages, {"role": "assistant", "content": text}], "route": "end"}
@@ -334,16 +364,24 @@ async def tools(state: AgentState, config: RunnableConfig) -> dict:
             data = result.data
             pending = _pending_from(data)
             preview = data
-            await deps.emit({"type": "preview", "preview": data, "text": preview_text(data)})
+            await deps.emit({
+                    "type": "preview",
+                    "preview": data,
+                    "text": preview_text(data, _lang(state), _budget(deps)),
+                })
         elif name in {"track_order", "cancel_order"}:
             order_views.append(result.data)
             await deps.emit(
-                {"type": "order", "order": result.data, "text": order_status_text(result.data)}
+                {
+                    "type": "order",
+                    "order": result.data,
+                    "text": order_status_text(result.data, _lang(state)),
+                }
             )
     final_text = None
     only_orders = all(c["function"]["name"] in {"track_order", "cancel_order"} for c in batch)
     if preview is None and only_orders and len(order_views) == len(batch):
-        final_text = "\n".join(order_status_text(o) for o in order_views)
+        final_text = "\n".join(order_status_text(o, _lang(state)) for o in order_views)
     route = "present" if preview is not None or final_text else "agent"
     if route == "agent" and state["llm_calls"] >= MAX_LLM_CALLS:
         route = "limit"
@@ -362,7 +400,9 @@ async def tools(state: AgentState, config: RunnableConfig) -> dict:
 
 async def present(state: AgentState, config: RunnableConfig) -> dict:
     deps = _deps(config)
-    text = state.get("final_text") or preview_text(state["preview"])
+    text = state.get("final_text") or preview_text(
+        state["preview"], _lang(state), _budget(deps)
+    )
     await _say(deps, text)
     return {"messages": [*state["messages"], {"role": "assistant", "content": text}]}
 
@@ -378,9 +418,13 @@ async def auto_preview(state: AgentState, config: RunnableConfig) -> dict:
         deps.recorder.gate("auto_preview_failed", result.code or "", blocked=False)
         return {}
     await deps.emit(
-        {"type": "preview", "preview": result.data, "text": preview_text(result.data)}
+        {
+            "type": "preview",
+            "preview": result.data,
+            "text": preview_text(result.data, _lang(state), _budget(deps)),
+        }
     )
-    text = preview_text(result.data)
+    text = preview_text(result.data, _lang(state), _budget(deps))
     await _say(deps, "\n\n" + text)
     messages = list(state["messages"])
     last = messages[-1]
@@ -440,9 +484,14 @@ def initial_state(stored: dict, user_text: str) -> AgentState:
     return {
         "messages": list(stored.get("messages", [])),
         "pending": stored.get("pending"),
+        "lang": stored.get("lang"),
         "user_text": user_text,
     }
 
 
 def storable(state: AgentState) -> dict[str, Any]:
-    return {"messages": trim_for_storage(state["messages"]), "pending": state.get("pending")}
+    return {
+        "messages": trim_for_storage(state["messages"]),
+        "pending": state.get("pending"),
+        "lang": state.get("lang"),
+    }

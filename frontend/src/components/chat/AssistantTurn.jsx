@@ -8,6 +8,7 @@ import Markdown from "./Markdown.jsx";
 import OrderBlock from "./OrderBlock.jsx";
 import PreviewBlock from "./PreviewBlock.jsx";
 import ToolTrace from "./ToolTrace.jsx";
+import TrackingTurn from "./TrackingTurn.jsx";
 
 function groupBlocks(blocks) {
   const groups = [];
@@ -42,6 +43,7 @@ function Footer({ turn }) {
 }
 
 export default function AssistantTurn({ turn, status }) {
+  if (turn.kind === "tracking") return <TrackingTurn turn={turn} />;
   const groups = groupBlocks(visibleBlocks(turn));
   const waiting = turn.streaming && groups.length === 0;
   return (

@@ -760,3 +760,60 @@ pre.code {
     animation: none;
   }
 }
+
+
+.tracker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+
+.memory-facts,
+.memory-notes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory-facts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--s2);
+}
+
+.memory-facts b {
+  min-width: 110px;
+}
+
+.memory-sub {
+  margin: 0 0 8px;
+  font-size: var(--fs-md);
+}
+
+.memory-notes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--ac-edge);
+  border-radius: var(--r-pill);
+  background: var(--ac-wash);
+}
+
+.memory-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.memory-form .input {
+  flex: 1;
+  min-width: 0;
+}

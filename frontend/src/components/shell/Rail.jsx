@@ -9,6 +9,7 @@ const ITEMS = [
   { to: "/app", end: true, icon: "genie", label: "Genie" },
   { to: "/app/browse", icon: "browse", label: "Browse" },
   { to: "/app/orders", icon: "orders", label: "Orders" },
+  { to: "/app/payments", icon: "card", label: "Payments" },
   { to: "/app/guardrails", icon: "shield", label: "Guardrails" },
   { to: "/app/runs", icon: "activity", label: "Agent runs" },
   { to: "/app/connect", icon: "plug", label: "Connect" },

@@ -94,7 +94,7 @@ def test_a_plain_yes_places_the_order_without_asking_the_model(
     assert llm.calls_made == 3
     placed = the(yes, "order")[0]["order"]
     assert placed["status"] == "PLACED" and placed["total"] == 686
-    assert "Order placed" in text_of(yes)
+    assert "waiting for payment" in text_of(yes)
     assert the(yes, "order")[0]["text"] == text_of(yes)
     assert [e["name"] for e in the(yes, "tool_call")] == ["place_order"]
     assert the(yes, "cart")[-1]["cart"]["items"] == []
@@ -137,7 +137,7 @@ def test_a_large_order_asks_again_before_placing(live_server, client, scripted, 
     token = token_for(client, budget=100000)
     llm, events, cid = start_order(live_server, token, scripted, quantity=7)
     assert the(events, "preview")[0]["preview"]["acknowledgement_required"] == ["HIGH_VALUE"]
-    _, first = post_chat(live_server, token, "haan", cid)
+    _, first = post_chat(live_server, token, "yes", cid)
     assert the(first, "ack")[0]["codes"] == ["HIGH_VALUE"]
     assert order_count(db_session) == 0 and "once more" in text_of(first)
     _, second = post_chat(live_server, token, "confirm", cid)
@@ -162,9 +162,7 @@ def test_changing_the_cart_after_a_preview_cancels_the_pending_yes(
     _, late = post_chat(live_server, token, "yes", cid)
     assert llm.calls_made == 6 and not the(late, "order")
     assert order_count(db_session) == 0
-    state = httpx2.get(
-        f"{live_server}/api/chat/{cid}", headers=auth(token), timeout=30
-    ).json()
+    state = httpx2.get(f"{live_server}/api/chat/{cid}", headers=auth(token), timeout=30).json()
     assert state["pending_confirmation"] is None
 
 
@@ -205,9 +203,7 @@ def test_an_expired_preview_is_refused_with_a_clear_message(
 def test_a_cart_changed_elsewhere_blocks_the_yes(live_server, client, scripted, db_session):
     token = token_for(client)
     llm, _, cid = start_order(live_server, token, scripted)
-    client.post(
-        "/api/cart/items", json={"dish_id": "D0001", "quantity": 1}, headers=auth(token)
-    )
+    client.post("/api/cart/items", json={"dish_id": "D0001", "quantity": 1}, headers=auth(token))
     _, events = post_chat(live_server, token, "yes", cid)
     assert order_count(db_session) == 0 and "changed" in text_of(events)
 
@@ -332,7 +328,14 @@ def test_searches_and_menus_reach_the_browser_as_dish_cards(live_server, client,
     for card in cards:
         assert 0 < len(card["dishes"]) <= 9
         for dish in card["dishes"]:
-            assert set(dish) >= {"id", "name", "price", "veg_type", "restaurant_name", "eta_minutes"}
+            assert set(dish) >= {
+                "id",
+                "name",
+                "price",
+                "veg_type",
+                "restaurant_name",
+                "eta_minutes",
+            }
             assert "description" not in dish
     assert cards[1]["restaurant"]["id"] == "R001" and cards[1]["orderable"] is True
     order = [e["type"] for e in events]
@@ -570,10 +573,15 @@ def test_every_run_leaves_a_trace_with_tokens_cost_and_steps(live_server, client
     assert listing["count"] == 1 and len(listing["runs"][0]["steps"]) == 8
     other = token_for(client)
     assert (
-        httpx2.get(f"{live_server}/api/agent/runs/{run_id}", headers=auth(other), timeout=30).status_code
+        httpx2.get(
+            f"{live_server}/api/agent/runs/{run_id}", headers=auth(other), timeout=30
+        ).status_code
         == 404
     )
-    assert httpx2.get(live_server + "/api/agent/runs", headers=auth(other), timeout=30).json()["count"] == 0
+    assert (
+        httpx2.get(live_server + "/api/agent/runs", headers=auth(other), timeout=30).json()["count"]
+        == 0
+    )
     assert llm.calls_made == 4
 
 
@@ -586,7 +594,10 @@ def test_metrics_add_up_across_runs_and_show_model_health(live_server, client, s
     assert metrics["runs"] == 2 and metrics["by_status"] == {"ok": 1, "busy": 1}
     assert metrics["avg_llm_calls"] == 1.5 and metrics["avg_tool_calls"] == 1.5
     assert metrics["prompt_tokens"] == 1200 and metrics["completion_tokens"] == 120
-    assert metrics["latency_ms_p50"] is not None and metrics["latency_ms_p95"] >= metrics["latency_ms_p50"]
+    assert (
+        metrics["latency_ms_p50"] is not None
+        and metrics["latency_ms_p95"] >= metrics["latency_ms_p50"]
+    )
     assert {m["model"] for m in metrics["models"]} == set(get_router().health) | {
         "openai/gpt-oss-120b",
         "openai/gpt-oss-20b",
@@ -620,15 +631,16 @@ def test_chat_rejects_bad_requests(live_server, client, scripted, set_env):
     scripted(say("ok"))
     url = live_server + "/api/chat"
     assert httpx2.post(url, json={"message": "hi"}, timeout=30).status_code == 401
-    bad_token = httpx2.post(
-        url, json={"message": "hi"}, headers=auth("tg_nope"), timeout=30
-    )
+    bad_token = httpx2.post(url, json={"message": "hi"}, headers=auth("tg_nope"), timeout=30)
     assert bad_token.status_code == 401
     for body in ({}, {"message": ""}, {"message": "   "}, {"message": "x" * 2001}, {"message": 5}):
         response = httpx2.post(url, json=body, headers=auth(token), timeout=30)
         assert response.status_code == 422, body
     junk = httpx2.post(
-        url, content=b"{nope", headers={**auth(token), "Content-Type": "application/json"}, timeout=30
+        url,
+        content=b"{nope",
+        headers={**auth(token), "Content-Type": "application/json"},
+        timeout=30,
     )
     assert junk.status_code == 422
     long_ok = post_chat(live_server, token, "y" * 2000)[0]
@@ -804,3 +816,34 @@ def test_order_status_comes_from_the_system_not_the_models_wording(
     llm.steps.insert(0, use_many(("track_order", {}), ("view_cart", {})))
     _, mixed = post_chat(live_server, token, "where is my order and what is in my cart")
     assert text_of(mixed) == "Both, then." and llm.calls_made == 3
+
+
+def test_a_hinglish_order_gets_hinglish_texts_from_code(live_server, client, scripted, db_session):
+    token = token_for(client, budget=100000)
+    llm, events, cid = start_order(
+        live_server, token, scripted, quantity=7, message="mujhe 7 dosa chahiye"
+    )
+    preview = the(events, "preview")[0]
+    assert "Ye raha aapka order" in preview["text"] and "Dhyan dein" in preview["text"]
+    assert "**haan** bolein" in preview["text"]
+    assert any(
+        "The user writes Hinglish" in m["content"]
+        for m in llm.requests[0]["messages"]
+        if m["role"] == "system"
+    )
+    _, first = post_chat(live_server, token, "yes", cid)
+    assert "Phir bhi place karna hai" in text_of(first) and order_count(db_session) == 0
+    _, second = post_chat(live_server, token, "ok", cid)
+    assert order_count(db_session) == 1
+    assert "payment ka intezaar" in the(second, "order")[0]["text"]
+
+
+def test_an_english_order_stays_in_english(live_server, client, scripted):
+    token = token_for(client)
+    llm, events, _ = start_order(live_server, token, scripted)
+    assert "Here's your order from" in the(events, "preview")[0]["text"]
+    assert not any(
+        "The user writes Hinglish" in m["content"]
+        for m in llm.requests[0]["messages"]
+        if m["role"] == "system"
+    )

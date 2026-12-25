@@ -10,7 +10,18 @@ from app.db import check_db, get_engine
 from app.errors import DomainError, domain_error_handler, invalid_input_handler
 from app.mcp_server.server import gateway
 from app.models import Base
-from app.routers import auth, cart, chat, eval_token, guardrails, me, meta, orders, restaurants
+from app.routers import (
+    auth,
+    cart,
+    chat,
+    eval_token,
+    guardrails,
+    me,
+    meta,
+    orders,
+    restaurants,
+    suggestions,
+)
 
 
 @asynccontextmanager
@@ -46,6 +57,7 @@ app.include_router(cart.router)
 app.include_router(orders.router)
 app.include_router(guardrails.router)
 app.include_router(chat.router)
+app.include_router(suggestions.router)
 
 
 @app.get("/health")

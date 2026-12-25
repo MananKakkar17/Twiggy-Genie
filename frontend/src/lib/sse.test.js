@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSSEParser, StreamInterrupted, streamChat } from "./sse.js";
+import { createSSEParser, StreamInterrupted, streamChat, watchOrder } from "./sse.js";
 
 function frames(chunks) {
   const out = [];
@@ -140,5 +140,33 @@ describe("streamChat", () => {
     await streamChat({ message: "yes", conversationId: "abc", token: "secret", onEvent: () => {}, fetchImpl });
     expect(seen.headers.Authorization).toBe("Bearer secret");
     expect(JSON.parse(seen.body)).toEqual({ message: "yes", conversation_id: "abc" });
+  });
+});
+
+describe("watchOrder", () => {
+  it("hands every status to the caller and reports a clean end", async () => {
+    const seen = [];
+    const body = streamOf([
+      frame({ type: "status", order: { id: "o1", status: "PLACED" } }),
+      ": ping\n\n",
+      frame({ type: "status", order: { id: "o1", status: "ACCEPTED" } }),
+      frame({ type: "end" }),
+    ]);
+    const ended = await watchOrder({ orderId: "o1", token: "t", onOrder: (o) => seen.push(o.status), fetchImpl: fakeFetch(body) });
+    expect(ended).toBe(true);
+    expect(seen).toEqual(["PLACED", "ACCEPTED"]);
+  });
+
+  it("returns false when the connection drops before the end", async () => {
+    const seen = [];
+    const body = streamOf([frame({ type: "status", order: { id: "o1", status: "PLACED" } })], { fail: true });
+    const ended = await watchOrder({ orderId: "o1", token: "t", onOrder: (o) => seen.push(o.status), fetchImpl: fakeFetch(body) });
+    expect(ended).toBe(false);
+    expect(seen).toEqual(["PLACED"]);
+  });
+
+  it("raises the server's error for an order that is not yours", async () => {
+    const fetchImpl = async () => new Response(JSON.stringify({ error: { code: "ORDER_NOT_FOUND", message: "No order" } }), { status: 404 });
+    await expect(watchOrder({ orderId: "x", token: "t", onOrder: () => {}, fetchImpl })).rejects.toMatchObject({ status: 404 });
   });
 });

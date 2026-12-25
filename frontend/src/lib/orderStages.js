@@ -32,3 +32,12 @@ export function stageTimes(history = []) {
 export function pickLiveOrder(orders) {
   return orders.find((o) => isActive(o.status)) || orders[0] || null;
 }
+
+export const UPDATE_TEXT = {
+  PLACED: "Your order was placed.",
+  ACCEPTED: "The restaurant accepted your order.",
+  PREPARING: "Your food is being cooked.",
+  OUT_FOR_DELIVERY: "Your order is on its way.",
+  DELIVERED: "Delivered. Enjoy your meal!",
+  CANCELLED: "This order was cancelled.",
+};

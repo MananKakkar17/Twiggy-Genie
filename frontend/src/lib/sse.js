@@ -93,3 +93,47 @@ export async function streamChat({ message, conversationId, token, signal, onEve
   }
   if (!finished) throw new StreamInterrupted();
 }
+
+export async function watchOrder({ orderId, token, signal, onOrder, fetchImpl = fetch }) {
+  let response;
+  try {
+    response = await fetchImpl(`${API_BASE}/api/orders/${encodeURIComponent(orderId)}/stream`, {
+      headers: { Accept: "text/event-stream", Authorization: `Bearer ${token}` },
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw networkError();
+  }
+  if (!response.ok) throw await toApiError(response);
+  if (!response.body) throw new ApiError({ code: "NO_STREAM", message: "This browser cannot stream updates." });
+  let ended = false;
+  const parser = createSSEParser((frame) => {
+    if (frame.event === "end") {
+      ended = true;
+      return;
+    }
+    if (frame.event !== "status") return;
+    try {
+      const body = JSON.parse(frame.data);
+      if (body && body.order) onOrder(body.order);
+    } catch {
+      return;
+    }
+  });
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      parser.push(decoder.decode(value, { stream: true }));
+    }
+    parser.push(decoder.decode());
+    parser.end();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return false;
+  }
+  return ended;
+}
