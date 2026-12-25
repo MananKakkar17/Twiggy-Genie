@@ -459,6 +459,7 @@ def test_models_running_out_mid_turn_still_end_with_a_message(live_server, clien
     scripted(use("add_to_cart", {"dish_id": "D0001"}), busy(20))
     _, events = post_chat(live_server, token, "add a dosa")
     assert "free AI limit" in text_of(events) and finish(events)["status"] == "ok"
+    assert the(events, "busy") == [{"type": "busy", "retry_after": 20}]
     cid = conversation_id_of(events)
     history = httpx2.get(f"{live_server}/api/chat/{cid}", headers=auth(token), timeout=30).json()
     assert [m["role"] for m in history["messages"]] == ["user", "assistant"]
@@ -720,6 +721,17 @@ def test_no_automatic_preview_when_the_model_is_asking_something(
     _, events = post_chat(live_server, token, "a dosa")
     assert not the(events, "preview") and "Would you like a drink" in text_of(events)
     assert order_count(db_session) == 0
+
+
+def test_a_confirmation_question_does_not_replace_the_preview(live_server, client, scripted):
+    token = token_for(client)
+    scripted(
+        use("add_to_cart", {"dish_id": "D0001", "quantity": 2}),
+        say("Added 2 dosas, ₹686 in total. Would you like to proceed with this order?"),
+    )
+    _, events = post_chat(live_server, token, "two dosas please")
+    assert the(events, "preview")[0]["preview"]["total"] == 686
+    assert text_of(events).count("Reply **yes**") == 1
 
 
 def test_no_automatic_preview_when_nothing_was_added(live_server, client, scripted):

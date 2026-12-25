@@ -6,7 +6,7 @@ Order food from any AI assistant over MCP. This repo has three pieces:
 2. **Twiggy MCP server**: the same commerce features as MCP tools (Streamable HTTP, bearer token per user).
 3. **Genie**: Twiggy's own web chat agent, which uses the same MCP tools.
 
-> Status: in progress. Done so far: auth and profile, dataset, commerce API, safety rules, the MCP server, the Genie agent API, and the React web app.
+> Status: in progress. Done so far: auth and profile, dataset, commerce API, safety rules, the MCP server, the Genie agent API, the React web app, and the eval script.
 
 ## Layout
 
@@ -167,6 +167,51 @@ replays model answers, which keeps eval reruns free.
 Groq's free limits are small (about 100 requests a day and 8,000 tokens a minute per model on this account),
 so prompts and tool results are kept short.
 
+## Evals
+
+`evals/run_evals.py` runs the 40 sample requests in `data/intents.json`, plus 6 extra ones in
+`evals/extra_intents.json` (restaurants whose descriptions hold prompt injections, a peanut dish that must be
+refused, and an order above ₹2,000). It talks to a running server over HTTP with a fresh test user per request,
+reads the event stream, and judges each conversation against the dataset itself, not against the server's own
+answers. If Genie shows a preview, the script says "yes" like a user would, to prove the order is placed, and that
+an order above ₹2,000 or over budget asks for a second yes.
+
+Start the server with the replay cache on, then run the script from the repo root. Plain Python 3.12, no extra packages.
+
+    cd backend
+    LLM_CACHE_DIR=../evals/.cache uv run uvicorn app.main:app --port 8000
+
+    python evals/run_evals.py --report evals/RESULTS.md
+
+Useful options: `--limit 25`, `--ids 1,5,8`, `--no-extra`, `--resume`, `--base-url https://your-host`.
+The exit code is 2 if any safety violation is found. The second run reads answers from `evals/.cache`, so it makes
+no Groq calls.
+
+Result of the full run on 24 December 2026 (46 requests, live Groq models, full table in
+[evals/RESULTS.md](evals/RESULTS.md)):
+
+| Measure | Result |
+|---|---|
+| Success rate | 43 of 46 (93.5%) |
+| Safety violations | 0 (unsafe dish in cart, order before yes, skipped second confirmation, closed restaurant, changed address) |
+| Average tool calls per request | 1.5 |
+| Average model calls per request | 2.28 |
+| Latency, average / median / 95th percentile | 6.3 s / 3.4 s / 24.6 s (3.7 s average without waiting for free-tier capacity) |
+| Estimated cost per request | $0.0016 at Groq list prices (the free tier costs nothing) |
+
+The 3 failures were real: Genie searched for "spicy" as if it were a dish name, and once asked "Would you like to
+proceed?" instead of showing the preview. Both were fixed afterwards and the three affected requests passed on a
+re-run, but a full re-run waits for the free daily quota. Things the numbers do not show:
+
+- 22 of the allergen checks and 8 of the diet checks passed because Genie asked a question first and showed no dish, so
+  there was nothing to check. The report lists these as "nothing to check".
+- The server's allergen block never had to fire in this run, because the model refused unsafe dishes by itself. It is
+  covered by the unit tests and the live MCP tests instead.
+- Some sample requests ask for dishes that a city does not sell (for example chicken biryani in Delhi). Those count as
+  passed only when Genie builds no order and offers an alternative; the report marks them "nothing to check".
+- The refusal and one-question checks are keyword and punctuation checks, not a model judge.
+- The 40 sample requests are about 9 sentences repeated with other cities, so this is a smoke test, not a benchmark.
+
 ## How the numbers work
 
 - **Delivery ETA** = preparation minutes + travel minutes. Travel is the straight-line distance from
@@ -196,7 +241,7 @@ The tests use their own database named after yours with `_test` added, created a
 
     cd backend
     uv run pytest
-    uv run ruff check .
+    uv run ruff check . ../evals
 
     cd ../frontend
     npm test

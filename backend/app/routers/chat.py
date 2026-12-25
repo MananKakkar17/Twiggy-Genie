@@ -124,7 +124,12 @@ async def chat(
             if final.get("busy") is not None:
                 recorder.finish("busy")
                 await emit(
-                    {"type": "error", "code": "AI_BUSY", "message": busy_text(final["busy"])}
+                    {
+                        "type": "error",
+                        "code": "AI_BUSY",
+                        "message": busy_text(final["busy"]),
+                        "retry_after": max(round(final["busy"]), 5),
+                    }
                 )
             else:
                 await _db(agent_store.save_state, conversation.id, storable(final))

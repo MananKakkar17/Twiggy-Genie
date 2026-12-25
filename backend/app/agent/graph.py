@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, TypedDict
@@ -22,6 +23,8 @@ from app.agent.router import choose_tier
 from app.agent.toolbox import CACHEABLE, CART_WRITES, McpToolbox, ToolResult, render_error
 from app.agent.trace import RunRecorder
 
+CONFIRM_ASK = re.compile(r"\b(proceed|go ahead|place (it|this|that|the order)|confirm)\b", re.I)
+REAL_QUESTION = re.compile(r"\b(which|what|how many|how much|size|prefer|instead)\b", re.I)
 MAX_LLM_CALLS = 6
 MAX_OLDER_MESSAGES = 12
 OLD_TOOL_CHARS = 450
@@ -192,6 +195,7 @@ async def agent(state: AgentState, config: RunnableConfig) -> dict:
         if state["llm_calls"] == 0:
             return {"busy": exc.retry_after, "route": "end"}
         text = busy_text(exc.retry_after)
+        await deps.emit({"type": "busy", "retry_after": max(round(exc.retry_after), 5)})
         await _say(deps, text)
         return {"messages": [*messages, {"role": "assistant", "content": text}], "route": "end"}
     deps.recorder.llm(result, tier)
@@ -204,6 +208,7 @@ async def agent(state: AgentState, config: RunnableConfig) -> dict:
             "cached_tokens": result.cached_tokens,
             "ms": result.latency_ms,
             "failovers": result.failovers,
+            "replayed": result.replayed,
         }
     )
     route = "tools" if result.tool_calls else "end"
@@ -211,7 +216,7 @@ async def agent(state: AgentState, config: RunnableConfig) -> dict:
         route == "end"
         and state.get("cart_ready")
         and not state.get("pending")
-        and "?" not in result.content
+        and not _asks_something(result.content)
     ):
         route = "auto_preview"
     return {
@@ -219,6 +224,12 @@ async def agent(state: AgentState, config: RunnableConfig) -> dict:
         "llm_calls": state["llm_calls"] + 1,
         "route": route,
     }
+
+
+def _asks_something(text: str) -> bool:
+    if "?" not in text:
+        return False
+    return bool(REAL_QUESTION.search(text)) or not CONFIRM_ASK.search(text)
 
 
 def _tool_event(call_id: str, name: str, result: ToolResult) -> dict:
