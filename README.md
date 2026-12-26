@@ -10,9 +10,9 @@ Order food from any AI assistant over MCP. This repo has three pieces:
 
 | | Address |
 |---|---|
-| Web app | `LIVE_WEB_URL` |
-| API and docs | `LIVE_API_URL/docs` |
-| MCP endpoint | `LIVE_API_URL/mcp` |
+| Web app | https://twiggy-genie-coral-kappa.vercel.app |
+| API and docs | https://twiggy-genie-api-yhsb.onrender.com/docs |
+| MCP endpoint | https://twiggy-genie-api-yhsb.onrender.com/mcp |
 
 The API runs on a free host that sleeps when nobody uses it. The first request after a quiet spell can take up to a
 minute; a keep-alive ping (`.github/workflows/keepalive.yml`) keeps it awake most of the time.
