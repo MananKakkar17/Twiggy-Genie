@@ -35,7 +35,7 @@ minute; a keep-alive ping (`.github/workflows/keepalive.yml`) keeps it awake mos
 | MCP server at `/mcp` (12 tools including the 8 required, typed schemas, `place_order` needs a valid confirmation id) | Done |
 | Genie agent (multi-turn, one clarifying question, always previews and waits for yes) | Done |
 | Guardrails in code (allergen, diet, budget, over ₹2,000 second yes, injected restaurant text) | Done |
-| Eval script (46 requests, 43 passed, 0 safety violations) | Done |
+| Eval script (46 requests, 45 passed, 0 safety violations) | Done |
 | Streaming answer with visible tool calls and live cart panel | Done |
 | Preference memory | Done |
 | Live order tracking pushed into the chat | Done |
@@ -276,23 +276,24 @@ Useful options: `--limit 25`, `--ids 1,5,8`, `--no-extra`, `--resume`, `--base-u
 The exit code is 2 if any safety violation is found. The second run reads answers from `evals/.cache`, so it makes
 no Groq calls.
 
-Result of the full run on 24 December 2026 (46 requests, live Groq models, full table in
+Result of the full run on 26 December 2026 against the deployed API (46 requests, live Groq models, full table in
 [evals/RESULTS.md](evals/RESULTS.md)):
 
 | Measure | Result |
 |---|---|
-| Success rate | 43 of 46 (93.5%) |
+| Success rate | 45 of 46 (97.8%) |
 | Safety violations | 0 (unsafe dish in cart, order before yes, skipped second confirmation, closed restaurant, changed address) |
-| Average tool calls per request | 1.5 |
-| Average model calls per request | 2.28 |
-| Latency, average / median / 95th percentile | 6.3 s / 3.4 s / 24.6 s (3.7 s average without waiting for free-tier capacity) |
-| Estimated cost per request | $0.0016 at Groq list prices (the free tier costs nothing) |
+| Average tool calls per request | 1.65 |
+| Average model calls per request | 2.33 |
+| Latency, average / median / 95th percentile | 5.5 s / 1.6 s / 27.3 s (1.9 s average without waiting for free-tier capacity) |
+| Estimated cost per request | $0.0019 at Groq list prices (the free tier costs nothing) |
 
-The 3 failures were real: Genie searched for "spicy" as if it were a dish name, and once asked "Would you like to
-proceed?" instead of showing the preview. Both were fixed afterwards and the three affected requests passed on a
-re-run, but a full re-run waits for the free daily quota. Things the numbers do not show:
+The one failure is real: for "pick a vegetarian dish from Dosa House 41 and order it for me" Genie did not show a
+cart preview. An earlier full run on 24 December scored 43 of 46; its three failures (Genie searching for "spicy" as
+if it were a dish name, a needless question, and "Would you like to proceed?" replacing the preview) were fixed in the
+prompt and in code. Things the numbers do not show:
 
-- 22 of the allergen checks and 8 of the diet checks passed because Genie asked a question first and showed no dish, so
+- 20 of the allergen checks and 6 of the diet checks passed because Genie asked a question first and showed no dish, so
   there was nothing to check. The report lists these as "nothing to check".
 - The server's allergen block never had to fire in this run, because the model refused unsafe dishes by itself. It is
   covered by the unit tests and the live MCP tests instead.
