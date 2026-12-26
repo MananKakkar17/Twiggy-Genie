@@ -22,3 +22,8 @@ def test_ping_never_touches_the_database(client, set_env):
     set_env(database_url="postgresql://nobody:nothing@127.0.0.1:1/none")
     response = client.get("/ping")
     assert response.status_code == 200 and response.json() == {"ok": True}
+
+
+def test_monitors_that_use_head_get_a_success_answer(client):
+    assert client.head("/ping").status_code == 200
+    assert client.head("/health").status_code == 200

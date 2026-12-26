@@ -102,12 +102,12 @@ app.include_router(chat.router)
 app.include_router(suggestions.router)
 
 
-@app.get("/ping")
+@app.api_route("/ping", methods=["GET", "HEAD"])
 def ping() -> dict[str, bool]:
     return {"ok": True}
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health(request: Request) -> dict[str, str]:
     return {
         "status": "ok",
