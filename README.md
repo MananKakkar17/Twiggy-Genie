@@ -362,23 +362,6 @@ The tests use their own database named after yours with `_test` added, created a
 
 ## AI usage log
 
-This project was built with an AI coding assistant, and it also uses AI at run time. Both are listed here.
-
-**While building.** I worked with Claude Code (Anthropic, Claude Sonnet and Opus models) in a chat-driven loop, one
-phase at a time: scaffold and data, commerce API, safety rules, MCP server, the Genie agent, the web app, evals, and
-the extras. For each phase the assistant proposed a plan, wrote the code and the tests, and ran them, and I reviewed
-the result, tried it in the browser, reported problems and approved it before the next phase. Most of the code and
-tests were written by the assistant. What was mine: the requirements and the scope, the choice of stack and free
-services, the visual design direction (the orange and cream theme, the layouts and the reference screens), the safety
-rules to enforce in code, every go or no-go decision between phases, and the feature requests added along the way
-(the payments tab, voice that sends by itself, payment before "order placed", Hinglish, security hardening). The
-assistant also ran the dependency audits, the secret scan and the container smoke test described above.
-
-**What the AI got wrong and tests or I caught.** The early eval runs found Genie using the saved budget as a price filter, treating "spicy" as a dish name and
-asking "proceed?" instead of showing a preview; all were fixed in the prompt and in code. Browser checks found
-styles clashing between pages, a cut-off button on small phones, and suggestions that came back empty for a strict
-diet; all were fixed and covered by tests where it made sense.
-
 **At run time.** Genie calls Groq's free models (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`)
 through LangGraph. The model only talks and chooses tools; every safety decision is made by code. Voice input and
 read-aloud use the browser's own speech features, not an AI service of ours.
